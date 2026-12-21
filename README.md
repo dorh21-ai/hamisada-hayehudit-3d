@@ -1,6 +1,8 @@
 # המסעדה היהודית
 
-[לצפייה באתר](https://hamisada-hayehudit-3d.gillette38.chatgpt.site/)
+[האתר החי ב־Netlify](https://hamisada-hayehudit-3d.netlify.app/) · [תצוגת דור](https://dor--hamisada-hayehudit-3d.netlify.app/) · [תצוגת שפרה](https://shifra--hamisada-hayehudit-3d.netlify.app/) · [בקשות מיזוג](https://github.com/dorh21-ai/hamisada-hayehudit-3d/pulls)
+
+שתי תצוגות העבודה פתוחות לכל מי שיש לו קישור. כל תצוגה מתעדכנת אחרי בנייה מוצלחת של הענף שלה. רק מיזוג של דור ל־`main` מפעיל פרסום של השינוי באתר החי ב־Netlify. [הגרסה המקורית ב־Sites](https://hamisada-hayehudit-3d.gillette38.chatgpt.site/) מתפרסמת בנפרד.
 
 תפריט תלת־ממדי אינטראקטיבי ב־Three.js. גלילה או בחירה בתפריט מחליפות בין שניצל, חמין, מרק עוף, קוגל וחלה. גרירת הצלחת מסובבת את המנה. מעבר עכבר או החלקת אצבע מזיזים את הירקות בהתאם לכיוון ולמהירות התנועה.
 
