@@ -1,0 +1,17 @@
+{
+  "name": "hamisada-hayehudit-3d",
+  "version": "1.0.0",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "build": "node build.mjs",
+    "start": "esbuild --servedir=dist --serve=127.0.0.1:8000",
+    "test": "node --test test.mjs"
+  },
+  "dependencies": {
+    "three": "0.180.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  }
+}
