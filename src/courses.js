@@ -41,7 +41,7 @@ export function courseNav(hero, change, isPaused) {
       ],{duration:570,easing:'cubic-bezier(.18,.72,.18,1)'});
     });
     stage.setAttribute('aria-label',name+' עם מרכיבים מרחפים');
-    stage.querySelector('canvas').setAttribute('aria-label','תלת־ממד · '+name);
+    stage.querySelector('canvas').setAttribute('aria-label','תלת־ממד · '+name+' · גרירה על המנה לסיבוב, החלקה לצדה למעבר בין מנות');
     status.textContent=name+' · '+(i+1)+' מתוך '+total;
     change(i,previous,dir,animate);
   }

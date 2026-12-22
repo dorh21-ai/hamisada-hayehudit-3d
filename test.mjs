@@ -42,15 +42,31 @@ test('Every GLB contains geometry, indices and embedded textures', async () => {
     const model = JSON.parse(bytes.subarray(20, 20 + bytes.readUInt32LE(12)))
     assert.ok(model.meshes.length > 0, name)
     if(name.startsWith('garnish-')){
-      const count=name.includes('salmon')?12:15
-      assert.equal(model.nodes.length,count)
-      assert.equal(new Set(model.nodes.map(n=>n.extras.order)).size,count)
+      const roots=model.scenes[model.scene??0].nodes.map(i=>model.nodes[i])
+      // Number 3 in the soup illustration is the dumpling in the bowl itself.
+      const orders=name.includes('salmon')?[1,2,3,4,5,6,7,8,9,10,11,12]:[1,2,4,5,6,7,8,9,10,11,12,13,14,15]
+      assert.deepEqual(roots.map(n=>n.extras.order).sort((a,b)=>a-b),orders)
+      for(const n of roots){
+        assert.ok(n.children?.length>0 && n.extras.kind, n.name)
+        assert.ok(['width','height','x','y'].every(k=>Number.isFinite(n.extras[k])),n.name)
+      }
     }
-    if(name==='teriyaki-salmon.glb'){
-      assert.equal(model.meshes.filter(n=>/fillet/i.test(n.name)).length,2)
-      assert.ok(model.meshes.some(n=>/flag/i.test(n.name)))
+    if(name==='teriyaki-salmon.glb'||name==='bowl-dish.glb'||name.startsWith('garnish-')){
+      assert.ok(!model.extensionsUsed.includes('KHR_materials_unlit'),name)
+      assert.ok(model.meshes.every(m=>m.primitives.every(p=>p.attributes.NORMAL!=null)),name)
+      assert.ok(model.materials.some(m=>m.normalTexture),name)
     }
-    if(name==='bowl-dish.glb')assert.ok(model.meshes.length>=6)
+    if(name==='teriyaki-salmon.glb'||name==='bowl-dish.glb'){
+      const expected=name==='bowl-dish.glb'?
+        ['Knedel','Golden_chicken_broth','Porcelain_bowl','Spoon_brushed_silver','Stoneware_saucer']:
+        ['Rear_salmon_fillet','Front_salmon_fillet','Stoneware_plate','Fork_polished_silver','Toasted_sesame']
+      for(const part of [...expected,'Flag_fabric','Flag_reverse']){
+        assert.ok(model.nodes.some(n=>n.name===part && n.mesh!=null),part)
+      }
+      const top=model.scenes[model.scene??0].nodes
+      assert.equal(top.length,1)
+      assert.equal(model.nodes[top[0]].children.length,model.meshes.length)
+    }
     assert.ok(model.meshes.every(m=>m.primitives.every(prim=>model.accessors[prim.attributes.POSITION].count>=3&&model.accessors[prim.indices]?.count>=3)),name)
     assert.ok((model.images || []).every(i => i.bufferView !== undefined || i.uri?.startsWith('data:')), name)
   }

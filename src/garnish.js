@@ -8,8 +8,8 @@ const files = {
   soup: './assets/garnish-soup.glb'
 };
 
-// The two atlases are embedded in their respective GLBs. The meshes share
-// a material, and each keeps its own pivot at the visible ingredient center.
+// Each ingredient has an independent outer pivot. Preserve all child
+// transforms, including the quantized parts of the multi-mesh garnishes.
 export async function loadGarnishes(key) {
   if (!Object.hasOwn(files, key)) throw new RangeError('Unknown garnish set: ' + key);
   const { scene } = await loader.loadAsync(files[key]);

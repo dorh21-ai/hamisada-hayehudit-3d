@@ -473,7 +473,9 @@ function layout() {
   stageRect=stage.getBoundingClientRect();
   if(stageRect.width===0||stageRect.height===0)return;
   const area=art.getBoundingClientRect();
-  for(const plate of plates)plate?.resize?.(stageRect,area);
+  const obstacles=Array.from(hero.querySelectorAll('.header,.stamp,.description,.tagline,.kosher,.courses'),
+    el=>el.getBoundingClientRect());
+  for(const plate of plates)plate?.resize?.(stageRect,area,obstacles);
   isMobile=stageRect.width<=600;
   const aspect=stageRect.width/stageRect.height;
   forceFrame=true;
@@ -583,11 +585,16 @@ function onPointerMove(event) {
 }
 function onPointerDown(event) {
   if(!event.isPrimary||!loaded||event.button!==0)return;
-  if(event.pointerType!=='mouse'){pointAt(event);return;}
   if(!stageRect||transition)return;
+  const touch=event.pointerType!=='mouse';
+  if(touch){
+    pointAt(event);
+    if(!activeCourse)return;
+  }
   if(activeCourse){
     const plate=plates[activeCourse];
-    if(!paused&&plate?.grab(event.clientX-stageRect.left,event.clientY-stageRect.top)){
+    if(!paused&&plate?.grab(event.clientX-stageRect.left,event.clientY-stageRect.top,touch)){
+      event.stopPropagation();
       movingPlate=plate;
       canvas.setPointerCapture(event.pointerId);
       canvas.style.cursor='grabbing';
@@ -762,7 +769,7 @@ function drawSchnitzel(dt,offset){
 function renderSlide(index,dt,offset){
   if(!index){drawSchnitzel(dt,offset);return;}
   const plate=plates[index];
-  plate.draw({time:elapsed,dt,cursor,pointer,paused,offset});
+  plate.draw({dt,cursor,pointer,paused,offset,scroll:scrollAmount});
   renderer.render(plate.scene,plate.camera);
 }
 
@@ -824,7 +831,7 @@ async function prepare(i){
       lighting.receive(particles[0].object);
       plates[0]={scene,camera};
     }else{
-      plates[i]=await loadPlate(menuItems[i],gltfLoader);
+      plates[i]=await loadPlate(menuItems[i],gltfLoader,scene.environment);
     }
     layout();
     if(activeCourse===i)forceFrame=true;
@@ -840,6 +847,7 @@ function choose(i,previous,dir,animateChange){
   if(dragging||movingPlate)onPointerUp({});
   clearCursor();
   activeCourse=i;
+  plates[i]?.enter?.();
   forceFrame=true;
   transition=animateChange&&ready(previous)&&ready(i)?{from:previous,dir,start:performance.now()}:null;
   stage.classList.toggle('sliding',!!transition);
