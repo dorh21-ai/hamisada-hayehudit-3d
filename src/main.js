@@ -610,7 +610,7 @@ function onPointerDown(event) {
 }
 function onPointerUp(event){
   if(movingPlate){
-    movingPlate.release();
+    movingPlate.release(event.type==='pointerup');
     movingPlate=null;
     if(event.pointerId!=null&&canvas.hasPointerCapture(event.pointerId))canvas.releasePointerCapture(event.pointerId);
     canvas.style.cursor='';

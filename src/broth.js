@@ -1,3 +1,6 @@
+import { Vector2, Vector4 } from 'three';
+import { createSoupMotion, soupUnits } from './soupMotion.js';
+
 // The soup uses a planar UV projection 690 units wide. Coordinates and the
 // view direction are local to the bowl even after glTF mesh quantization.
 const vertexBasis = `
@@ -7,7 +10,7 @@ const vertexBasis = `
 
 const surface = `
   vec2 p = (vMapUv - .5) * 690.;
-  vec2 db = p - vec2(248.,85.);
+  vec2 db = p - soupBall;
   vec2 ds = p - vec2(23.36,-203.);
   float rb = length(db), rs = length(ds);
   float rimDistance = 333. - length(p);
@@ -16,7 +19,20 @@ const surface = `
   float ballY = 7. + 1.8 * sin(phase);
   float waterline = sqrt(58.7*58.7 - ballY*ballY);
   float d = rb - waterline;
-  float leafDist = length((p-vec2(-171.,-2.))*vec2(1.,.69));
+  // Reproject the two silhouettes from the contact atlas. Each sprig
+  // carries its own soft shadow and surface tension as it drifts.
+  vec2 bundle = p - soupGreens.xy;
+  vec2 leaf = p - soupGreens.zw;
+  vec3 neutral = vec3(128./255.,1.,128./255.);
+  // The contact atlas is cropped from the source at (132,440). Clamp
+  // to its clean border so it cannot repeat across the opposite rim.
+  vec2 uvScale = vec2(1520./690.)/vec2(512.,640.);
+  vec2 uvOrigin = vec2(628./512.,.5);
+  vec2 uvBig = clamp(uvOrigin+bundle*uvScale,.025,.975);
+  vec2 uvSmall = clamp(uvOrigin+leaf*uvScale,.025,.975);
+  vec3 herb = mix(neutral,texture2D(leafAtlas,uvBig).rgb,smoothstep(-33.,-18.,bundle.y));
+  herb += (texture2D(leafAtlas,uvSmall).rgb-neutral)*(1.-smoothstep(-33.,-18.,leaf.y));
+  float leafDist = min(length(bundle-vec2(-168.,55.)),length(leaf-vec2(-176.,-75.)));
   float fade = mix(.14,1.,smoothstep(54.,116.,leafDist)) * smoothstep(0.,20.,d) * smoothstep(5.,24.,rs) * wet;
   vec2 convection = vec2(sin(.71*soupTime + p.y*.028), cos(.62*soupTime + p.x*.018));
   vec2 swell = vec2(sin(.025*p.x+.012*p.y-.82*soupTime), sin(.026*p.y-.017*p.x+.73*soupTime));
@@ -24,6 +40,18 @@ const surface = `
   vec2 slope = (swell*.009 + convection*.004) * wet;
   float slosh = cos(.033*p.x+.017*p.y-3.4*soupTime);
   slope += vec2(.033,.017)*wet*soupSway*slosh;
+
+  slope += (herb.rb-neutral.rb) * 1.14;
+  // The faster the ball travels, the more the wave train trails behind it.
+  float pace = min(1.,length(soupFlow));
+  vec2 trail = db + soupFlow*35.;
+  float wakeDist = length(trail);
+  float bow = dot(soupFlow,db)/max(rb,1.);
+  float wake = pace * smoothstep(1.,22.,d) * exp(-max(0.,wakeDist-55.)*.016) * wet;
+  wake *= .86-.36*bow;
+  float crestPhase = .145*wakeDist - 6.4*soupTime + dot(convection,vec2(.26,.33));
+  slope += wake * .084*cos(crestPhase) * trail/max(1.,wakeDist);
+  shift += wake * (soupFlow*4. + sin(crestPhase)*trail/max(1.,wakeDist));
 
   // Capillary waves die away rapidly outside each contact line.
   slope += db/max(rb,1.) * (.12*exp(-abs(d)*.23) + .031*cos(.34*d-phase*2.)*exp(-abs(d)*.033));
@@ -55,7 +83,8 @@ const surface = `
   float intercept = max(0.,trace-sqrt(max(0.,3445.-b2)));
   float submerged = (1.-smoothstep(48.,66.,sqrt(b2))) * smoothstep(-5.,14.,trace);
   stock = mix(stock,vec3(.46,.229,.032),submerged*.68*exp(-.034*intercept));
-  diffuseColor.rgb *= stock;
+  float contactShade = .219*exp(-abs(d)*.113)+.128*exp(-abs(d+9.)*.027);
+  diffuseColor.rgb *= stock * herb.g * herb.g * (1.-contactShade);
 `;
 
 const optics = `
@@ -82,6 +111,8 @@ const optics = `
   float leafEdge = 1.-smoothstep(52.,111.,leafDist);
   bounce += vec3(1.,.968,.916)*windowLight*glint*(.081*leafEdge+.165*wall+.23*shine);
   bounce *= smoothstep(.5,9.,rimDistance);
+  float ripple = max(0.,cos(crestPhase + .8)) * wake;
+  bounce += vec3(1.,.923,.74)*.085*ripple*ripple;
 
   // Reflect the tilted skewer and the exposed part of the floating ball.
   vec2 axis = ray - vec2(.184,0.);
@@ -132,36 +163,75 @@ export function animateBroth(pivot) {
   const mesh = pivot.getObjectByName('Golden_chicken_broth');
   const broth = mesh.material;
   const ball = pivot.getObjectByName('Knedel');
-  const height = ball.position.y;
+  const motion = createSoupMotion();
+  const sprig = pivot.children.find(child=>child.name.includes('sprigs'));
+  const leaf = pivot.getObjectByName('Parsley_leaf');
+  const origin = {x:ball.position.x,y:ball.position.y,z:ball.position.z};
+  const greens = new Vector4(), velocity = new Vector2();
+  // Retain each GLB node's quantization transform. Apply only the offset
+  // from the original composition, converting to model units at the end.
+  const restSprig = sprig.position.clone(), restLeaf = leaf.position.clone();
+  const atlas = broth.roughnessMap;
+  broth.roughnessMap = broth.metalnessMap = null;
   const time = {value:0};
   broth.normalMap.anisotropy = 4;
   broth.roughness = .246;
-  broth.customProgramCacheKey = ()=>'chicken-broth-v1';
+  broth.customProgramCacheKey = ()=>'chicken-broth-v2';
   broth.onBeforeCompile = shader=>{
+    shader.uniforms.soupBall = {value:motion.ball.pos};
+    shader.uniforms.soupFlow = {value:velocity};
+    shader.uniforms.soupGreens = {value:greens};
+    shader.uniforms.leafAtlas = {value:atlas};
     shader.uniforms.soupTime = time;
     shader.uniforms.keyOffset = keyOffset;
     shader.uniforms.soupSway = sway;
-    shader.uniforms.soupUnit = {value:1/(1168*mesh.scale.y)};
+    shader.uniforms.soupUnit = {value:1/(soupUnits*mesh.scale.y)};
     const basis = 'varying vec3 soupEye; varying vec2 soupRight;\n';
-    const dynamics = 'uniform float soupTime,soupSway,keyOffset;\n';
+    const dynamics = 'uniform vec2 soupBall,soupFlow; uniform float soupTime,soupSway,keyOffset;\n';
     shader.vertexShader = basis + dynamics + 'uniform float soupUnit;\n' + shader.vertexShader
       .replace('#include <begin_vertex>', `
         #include <begin_vertex>
         ${vertexBasis}
         vec2 loc = (vMapUv-.5)*690.;
         float freeSurface = 1.-smoothstep(280.,328.,length(loc));
-        transformed.y += soupUnit*soupSway*freeSurface*sin(dot(loc,vec2(.033,.017))-3.4*soupTime);
+        float meniscus = (length(loc-soupBall)-56.)*.125;
+        float lift = 1.5*exp(-meniscus*meniscus);
+        float slosh = soupSway*freeSurface*sin(dot(loc,vec2(.033,.017))-3.4*soupTime);
+        transformed.y += soupUnit*(lift+slosh);
       `);
-    shader.fragmentShader = basis + dynamics + shader.fragmentShader
+    shader.fragmentShader = basis + dynamics + 'uniform sampler2D leafAtlas; uniform vec4 soupGreens;\n' + shader.fragmentShader
       .replace('#include <map_fragment>',surface)
       .replace('#include <normal_fragment_maps>','normal = normalize(tbn * waterN);')
       .replace('#include <opaque_fragment>',optics+'\n#include <opaque_fragment>');
   };
-  return (t,dt,x,speed)=>{
+  function update(t,dt,x,speed,hit){
+    motion.step(dt,hit);
+    const b=motion.ball, big=motion.sprig, small=motion.leaf;
+    // A short decay leaves a soft wake when the cursor changes direction.
+    const mix=1-Math.exp(-dt*10);
+    velocity.x+=(b.velocity.x/725-velocity.x)*mix;
+    velocity.y+=(b.velocity.y/725-velocity.y)*mix;
+    ball.position.x=origin.x+(b.pos.x-b.home.x)/soupUnits;
+    ball.position.z=origin.z+(b.pos.y-b.home.y)/soupUnits;
+    ball.rotation.x=velocity.y*.15;
+    ball.rotation.z=-velocity.x*.15;
+    greens.set(big.pos.x-big.home.x,big.pos.y-big.home.y,
+      small.pos.x-small.home.x,small.pos.y-small.home.y);
+    sprig.position.x=restSprig.x+greens.x/soupUnits;
+    sprig.position.z=restSprig.z+greens.y/soupUnits;
+    leaf.position.x=restLeaf.x+greens.z/soupUnits;
+    leaf.position.z=restLeaf.z+greens.w/soupUnits;
     time.value=t;
     keyOffset.value=x+.195*Math.sin(t*.74);
     const target=Math.min(.82,.09+.103*Math.abs(speed));
     sway.value+=(target-sway.value)*(1-Math.exp(-dt*(target>sway.value?6:1.75)));
-    ball.position.y=height+1.8/1168*Math.sin(1.34*t);
+    ball.position.y=origin.y+1.8/soupUnits*Math.sin(1.34*t);
+  }
+  update.reset=()=>{
+    motion.reset();
+    velocity.set(0,0);
+    sway.value=0;
+    update(0,0,0,0);
   };
+  return update;
 }

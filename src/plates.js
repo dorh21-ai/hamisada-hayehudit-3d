@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {hitBroth} from './soupMotion.js';
 import {animateBroth} from './broth.js';
 import {loadGarnishes} from './garnish.js';
 import {createMotion,drift} from './scatter.js';
@@ -178,9 +179,14 @@ export async function loadPlate(item,loader,environment){
     scene.add(part.mesh);
   }
   let factor=1,zoom=1,W=0,H=0,centerX,centerY,pry=0,yaw=0,drag=null;
-  let t=0,spin=0,coast=0;
+  let t=0,spin=0,coast=0,tapUntil=0;
+  const soupHit=new THREE.Vector2();
+  function overWater(px,py){
+    return hitBroth(pivot.matrixWorld,(px-W/2)/factor,(H/2-py)/factor,soupHit);
+  }
   function enter(){
-    t=spin=coast=yaw=pry=0;
+    t=spin=coast=yaw=pry=tapUntil=0;
+    liquid?.reset();
     for(const a of extras){
       a.motion=createMotion();
       a.avoidX=a.avoidY=a.printLift=0;
@@ -229,19 +235,22 @@ export async function loadPlate(item,loader,environment){
     return ((x-centerX)/r)**2+((y-centerY-35*factor)/(.69*r))**2<1;
   }
   function grab(x,y,touch){
-    if(!contains(x,y,touch))return false;
-    coast=0;
-    drag={x,y,dx:yaw,dy:pry,speed:touch?.021:.012};
+    const tap=isSoup && touch && overWater(x,y);
+    if(!tap && !contains(x,y,touch))return false;
+    coast=tapUntil=0;
+    drag={x,y,dx:yaw,dy:pry,speed:touch?.021:.012,tap,distance:0};
     return true;
   }
   function move(x,y){
     if(!drag)return;
+    drag.distance+=hypot(x-drag.x,y-drag.y);
     drag.dx+=(x-drag.x)*drag.speed;
     drag.dy=clamp(drag.dy+(y-drag.y)*.009,-.28,.81);
     drag.x=x;drag.y=y;
   }
-  function release(){
+  function release(pointerUp){
     if(!drag)return;
+    if(pointerUp && drag.tap && drag.distance<8)tapUntil=t+.92;
     // Only the residual speed is damped. Preserve the user's viewing angle.
     coast=clamp((drag.dx-yaw)*6.8,-3.8,3.8);
     drag=null;
@@ -265,7 +274,6 @@ export async function loadPlate(item,loader,environment){
     kicker.position.set(2.7*sin(t*.47+1.53)+x*1.3,5,-1.6+.52*cos(t*.48)-y);
     scene.environmentRotation.y=.19*sin(.42*t)+.22*x;
     vapor?.(t,x);
-    liquid?.(t,dt,x,drag?(drag.dx-yaw)*14:coast);
     const bob=sin(t*1.05)*6;
     dish.position.set((centerX-W/2)/factor,(H/2-centerY)/factor+bob,0);
     dish.scale.setScalar(item.width*zoom*(1-scroll*.105));
@@ -274,7 +282,12 @@ export async function loadPlate(item,loader,environment){
     const pitch=elevation+pry+.031*sin(t*.83)-y*.074;
     pivot.rotation.set(pitch,yaw+spin+x*.075,0,'XYZ');
     dish.rotation.z=.021*sin(t*.67)+x*.024;
-    if(isSoup)trackPrint();
+    if(isSoup){
+      trackPrint();
+      const tap=t<tapUntil || (drag?.tap && drag.distance<8);
+      const hover=!drag && !offset && cursor.active && overWater(cursor.tx,cursor.ty);
+      liquid(t,dt,x,drag?(drag.dx-yaw)*14:coast,hover||tap?soupHit:null);
+    }
     shadow.scale.set(898*zoom,(isSoup?390:429)*zoom*clamp(sin(pitch)/.615,.69,1.38),1);
     shadow.position.set(dish.position.x-7,dish.position.y-(isSoup?134:139)*zoom,-640);
     shadow.material.opacity=(.76-bob*.009)*(1-scroll);

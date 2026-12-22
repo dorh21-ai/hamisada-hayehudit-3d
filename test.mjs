@@ -107,6 +107,8 @@ test('Every GLB contains geometry, indices and embedded textures', async () => {
       }
       const stock=finish('Golden_chicken_broth')
       assert.ok(stock.normalTexture && stock.pbrMetallicRoughness.baseColorTexture)
+      assert.ok(stock.pbrMetallicRoughness.metallicRoughnessTexture,'Leaf contact atlas')
+      assert.ok(finish('Parsley_leaf'))
       for(const part of ['Knedel','Parsley | floating sprigs','Porcelain_bowl','Spoon_brushed_silver']){
         assert.ok(finish(part).pbrMetallicRoughness.metallicRoughnessTexture,part)
       }
@@ -126,25 +128,75 @@ test('Every GLB contains geometry, indices and embedded textures', async () => {
 
 test('Soup motion follows the slider clock and settles after a turn', async () => {
   const { animateBroth } = await import('./src/broth.js')
-  const { ShaderLib } = await import('three')
-  const ball={position:{y:.15}}, liquid={scale:{y:.28},material:{normalMap:{}}}
-  const parts={Knedel:ball,Golden_chicken_broth:liquid,Stoneware_saucer:{material:{}}}
-  const update=animateBroth({getObjectByName:n=>parts[n]})
+  const { ShaderLib, Object3D, Vector2 } = await import('three')
+  const ball=new Object3D(), liquid={scale:{y:.28},material:{normalMap:{},roughnessMap:{}}}
+  ball.position.y=.15
+  const sprig=new Object3D()
+  sprig.name='Parsley_|_floating_sprigs'
+  const parts={Knedel:ball,Golden_chicken_broth:liquid,Stoneware_saucer:{material:{}},Parsley_leaf:new Object3D()}
+  const update=animateBroth({children:[sprig],getObjectByName:n=>parts[n]})
   const shader={...ShaderLib.standard,uniforms:{}}
   liquid.material.onBeforeCompile(shader)
   assert.match(shader.vertexShader,/transformed\.y \+= soupUnit/)
   assert.match(shader.fragmentShader,/refract\(-soupEye/)
   assert.match(shader.fragmentShader,/normal = normalize\(tbn \* waterN\)/)
   const {soupTime,soupSway}=shader.uniforms
-  update(1,.25,.2,7)
+  update(1,.25,.2,7,new Vector2(0,0))
+  const {soupBall}=shader.uniforms
+  assert.ok(soupBall.value.x<180)
+  assert.ok(Math.abs(ball.position.x*1168+248-soupBall.value.x)<1e-6)
+  const pausedAt=soupBall.value.clone()
   const moving=soupSway.value,y=ball.position.y
   assert.ok(moving>.1 && y>.15)
   update(1,0,.2,0)
   assert.equal(soupTime.value,1)
+  assert.deepEqual(soupBall.value,pausedAt)
   assert.equal(soupSway.value,moving)
   assert.equal(ball.position.y,y)
   update(3,2,0,0)
   assert.ok(soupSway.value<moving && ball.position.y<.15)
+  update.reset()
+  assert.deepEqual(soupBall.value.toArray(),[248,85])
+  assert.equal(ball.position.x,0)
+})
+
+test('Water picking follows rotation and excludes the near rim', async () => {
+  const { hitBroth,soupUnits }=await import('./src/soupMotion.js')
+  const { Matrix4,Euler,Vector3,Vector2 }=await import('three')
+  const hit=new Vector2()
+  for(const yaw of [0,.7,Math.PI,-1.45]){
+    const matrix=new Matrix4().makeRotationFromEuler(new Euler(.58,yaw,.02))
+      .scale(new Vector3(840,840,840)).setPosition(47,-33,0)
+    const at=(x,z)=>new Vector3(x-6,167,z+92).divideScalar(soupUnits).applyMatrix4(matrix)
+    const p=at(125,73), outside=at(-303,260)
+    assert.ok(hitBroth(matrix,p.x,p.y,hit))
+    assert.ok(hit.distanceTo(new Vector2(125,73))<1e-6)
+    assert.ok(!hitBroth(matrix,outside.x,outside.y,hit))
+    if(yaw===0){
+      const rim=at(0,290)
+      assert.ok(!hitBroth(matrix,rim.x,rim.y,hit))
+    }
+  }
+})
+
+test('Floating ingredients stay inside the bowl and recover after passing the flag',async()=>{
+  const {createSoupMotion}=await import('./src/soupMotion.js')
+  const {Vector2}=await import('three')
+  const pick=new Vector2(23.36,-203)
+  for(const fps of [15,60,120]){
+    const {ball,sprig,leaf,step}=createSoupMotion()
+    for(const [x,y] of [[0,0],[-214,50],[-210,-90],[30,-277],[0,-258],[323,0],[-216,122]]){
+      const target=new Vector2(x,y)
+      for(let i=0;i<fps;i++){
+        step(1/fps,target)
+        assert.ok(ball.pos.length()<=265.001 && ball.pos.distanceTo(pick)>=69.99)
+        assert.ok(ball.pos.distanceTo(sprig.pos)>144 && ball.pos.distanceTo(leaf.pos)>100)
+      }
+      if(x===0&&y===0)assert.ok(ball.pos.length()<2)
+    }
+    step(3,null)
+    for(const part of [ball,leaf,sprig])assert.ok(part.pos.distanceTo(part.home)<1)
+  }
 })
 
 test('Home sections, anchors and accessible controls have valid targets', async () => {
