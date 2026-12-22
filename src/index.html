@@ -13,34 +13,35 @@
 <body>
   <main>
     <div class="journey" id="top">
-    <section class="hero" aria-label="המסעדה היהודית">
+    <section class="hero" aria-label="המסעדה היהודית" data-course="0">
       <header class="header">
         <a class="logo" href="https://jewishrestaurant.online/home" aria-label="המסעדה היהודית – בית">
           <img src="./assets/logo.png" alt="המסעדה היהודית" width="494" height="106">
         </a>
-        <nav aria-label="תפריט ראשי">
-          <a href="#top">בית</a>
-          <a href="https://jewishrestaurant.online/home">אוכל לשבת</a>
-          <a href="https://jewishrestaurant.online/home">שוק אמצע שבוע</a>
-          <a href="#about">משלוחים ואיסוף</a>
-          <a href="#about">אודות</a>
-          <a href="https://jewishrestaurant.online/home">צור קשר</a>
-          <a class="gift" href="https://jewishrestaurant.online/home">גיפט קארד</a>
+        <nav id="main-menu" aria-label="תפריט ראשי">
+          <a href="#top"><span class="label home">בית</span></a>
+          <a href="#about"><span class="label delivery">משלוחים ואיסוף</span></a>
+          <a href="#about"><span class="label about-us">אודות</span></a>
+          <a href="https://jewishrestaurant.online/home"><span class="label contact">צור קשר</span></a>
+          <a href="https://jewishrestaurant.online/home"><span class="label gift">גיפט קארד</span></a>
+          <a class="weekday-link" href="https://jewishrestaurant.online/home"><span class="label week">להזמין לאמצע השבוע</span></a>
         </nav>
         <div class="header-actions">
-          <a class="button button-light" href="https://jewishrestaurant.online/home">להזמין אוכל לשבת</a>
-          <a class="button button-accent" href="https://jewishrestaurant.online/home">להזמין לאמצע השבוע</a>
+          <a class="button button-light" href="https://jewishrestaurant.online/home"><span class="label shabbat">להזמין אוכל לשבת</span></a>
+          <a class="button button-light" href="https://jewishrestaurant.online/home"><span class="label week">להזמין לאמצע השבוע</span></a>
         </div>
-        <button type="button" class="menu-toggle" aria-label="פתיחת תפריט" aria-expanded="false">
+        <button type="button" class="menu-toggle" aria-label="פתיחת תפריט" aria-expanded="false" aria-controls="main-menu">
           <span></span><span></span>
         </button>
       </header>
 
       <div class="hero-art" aria-hidden="true">
-        <img class="yummy yummy-left" src="./assets/yummy-left.svg" alt="">
-        <img class="yummy yummy-right" src="./assets/yummy-right.svg" alt="">
-        <img class="headline" src="./assets/headline.svg" alt="">
-        <div class="headline other-title"></div>
+        <img class="yummy" data-script="0" src="./assets/cutlet-script.svg" alt="">
+        <img class="yummy" data-script="1" src="./assets/salmon-script.svg" alt="">
+        <img class="yummy" data-script="2" src="./assets/soup-script.svg" alt="">
+        <img class="headline" data-title="0" src="./assets/headline.svg" alt="">
+        <img class="headline" data-title="1" src="./assets/salmon-title.svg" alt="" hidden>
+        <img class="headline" data-title="2" src="./assets/soup-title.svg" alt="" hidden>
       </div>
       <h1 class="sr-only">משובח! אוכל של בית ברמה של מסעדה</h1>
       <div class="stamp" role="img" aria-label="משלוחי אוכל או איסוף"><svg width="204" height="204" viewBox="0 0 204 204" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -56,32 +57,26 @@
           <source media="(max-width:900px)" srcset="./assets/rest-tablet.webp?menu=7">
           <img class="hero-fallback" src="./assets/rest-wide.webp?menu=7" alt="צלחת שניצל עם דגל המסעדה, לימונים וירקות מרחפים" fetchpriority="high">
         </picture>
-        <img class="course-poster" data-src="./assets/cholent.webp?menu=7" hidden alt="קערת חמין עם תפוחי אדמה וביצה חומה">
-        <img class="course-poster" data-src="./assets/broth.webp?menu=7" hidden alt="מרק עוף זהוב עם גזר, פטרוזיליה ושקדי מרק">
-        <img class="course-poster" data-src="./assets/kugel.webp?menu=7" hidden alt="פרוסות קוגל ירושלמי">
-        <img class="course-poster" data-src="./assets/challah.webp?menu=7" hidden alt="חלה קלועה לשבת">
+        <img class="course-poster" data-src="./assets/salmon.webp" hidden alt="פילה סלמון בטריאקי, פלחי לימון, בצל ירוק ועגבניות שרי">
+        <img class="course-poster" data-src="./assets/chicken-soup.webp" hidden alt="מרק עוף עם קניידלעך, קרפלך, גזר ופטרוזיליה">
         <canvas id="food-canvas" aria-label="סצנת אוכל תלת־ממדית אינטראקטיבית" role="img"></canvas>
       </div>
       <div class="hero-copy">
-        <p class="description"><img src="./assets/description.svg" alt="מנות השבת של המסעדה היהודית מבושלות בכל שבוע בידי שף הבית בטעם האותנטי של המטבח היהודי, ומגיעות אליכם מוכנות לשולחן."></p>
-        <p class="description dish-description" hidden></p>
+        <p class="description"><img src="./assets/shared-copy.svg" alt="מנות השבת של המסעדה היהודית מבושלות בכל שבוע בידי שף הבית בטעם האותנטי של המטבח היהודי, ומגיעות אליכם מוכנות לשולחן."></p>
         <div class="tagline">
           <img class="kosher" src="./assets/kosher.svg" alt="לנדא">
-          <img src="./assets/tagline.svg" alt="אוכל של בית ברמה של מסעדה">
+          <img src="./assets/shared-tagline.svg" alt="אוכל של בית ברמה של מסעדה">
         </div>
       </div>
       <div class="hero-tools" dir="rtl">
         <nav class="courses" aria-label="בחירת מנה" hidden>
-          <button aria-current="true">שניצל</button>
-          <button>חמין</button>
-          <button>מרק עוף</button>
-          <button>קוגל</button>
-          <button>חלה</button>
+          <button type="button" aria-controls="scene-stage" aria-current="true"><span class="label cutlet">שניצל הבית</span></button>
+          <button type="button" aria-controls="scene-stage"><span class="label salmon">פילה סלמון בטריאקי</span></button>
+          <button type="button" aria-controls="scene-stage"><span class="label soup">מרק עוף</span></button>
         </nav>
         <button class="motion-toggle" type="button" id="motion-toggle" aria-pressed="false" aria-label="השהיית האנימציה">
-          <span class="motion-icon" aria-hidden="true"></span><span class="motion-label">השהייה</span>
+          <span class="motion-icon" aria-hidden="true"></span><span class="motion-label sr-only">השהייה</span>
         </button>
-        <a class="scroll-cue" href="#about" aria-label="גלילה למידע נוסף">גללו למטה</a>
       </div>
       <div class="sr-only" id="scene-status" role="status" aria-live="polite">טוען את הסצנה</div>
     </section>

@@ -8,12 +8,12 @@ import { createMotion, createCursor, aim, follow, drift } from './scatter.js';
 import { arrange } from './plating.js';
 import { condensation,flagMotion,details,finishChicken } from './details.js';
 import { menuItems,courseNav } from './courses.js';
+import { loadPlate } from './plates.js';
 
 const hero = document.querySelector('.hero');
 const stage = document.getElementById('scene-stage');
 const canvas = document.getElementById('food-canvas');
 const motionButton = document.getElementById('motion-toggle');
-const status = document.getElementById('scene-status');
 const menu = document.querySelector('.menu-toggle');
 const nav = document.querySelector('.header nav');
 
@@ -26,6 +26,13 @@ nav.addEventListener('click', () => {
   nav.classList.remove('open');
   menu.setAttribute('aria-expanded', 'false');
   menu.setAttribute('aria-label', 'פתיחת תפריט');
+});
+
+document.addEventListener('keydown', e=>{
+  if(e.key==='Escape'&&nav.classList.contains('open')){
+    menu.click();
+    menu.focus({preventScroll:true});
+  }
 });
 
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
@@ -97,18 +104,14 @@ let pointer = new THREE.Vector2(), pointerTarget = new THREE.Vector2();
 let hovering = null, dragging = null, lastDrag = null;
 const cursor=createCursor();
 const projected=new THREE.Vector3();
-const centerPointer=new THREE.Vector2();
-let navigation,lighting,flagWave,activeCourse=0,coursePosition=0,courseTarget=0;
-const services=[];
+let lighting,flagWave,activeCourse=0,movingPlate=null,transition=null;
+const art=hero.querySelector('.hero-art');
 const weight={pea:1.28,carrot:.95,lemon:.8,tomato:.99,cucumber:1.06,'potato-wedge':.68,'potato-half':.59};
-const EXTRA_TYPES=[0,1,0,2,0,1,0,0,1,2,0,2,1,2,1,0,0,2];
-let introductory=true,courseSpeed=0;
+let introductory=true;
 let slowFrames=0,fastFrames=0,idealRatio=1;
-let restingCourse=-1;
 function staticPreview(i){
-  if(i===restingCourse)return;
-  restingCourse=i;
-  navigation?.paint(i);
+  window.__restaurantReady=false;
+  stage.classList.remove('ready');
   stage.querySelectorAll('.course-poster').forEach((poster,j)=>{
     poster.hidden=i!==j+1;
     if(!poster.hidden&&!poster.hasAttribute('src'))poster.src=poster.dataset.src;
@@ -442,52 +445,6 @@ function setupIngredients() {
     particles.push({spec,group,object,base:new THREE.Vector3(),baseScale:1,phase:index*1.71,twist:0,targetTwist:0,kick:0,dragX:0,dragY:0,targetDragX:0,targetDragY:0,
       index,motion:createMotion(),screenX:0,screenY:0,radius:0});
   });
-  services[0]={plate:particles[0].object};
-}
-
-// Keep the coordinate system, orbit and pointer state while changing the
-// contents of the plate. Only the current course and its neighbour draw.
-function prepareCourse(i){
-  if(services[i])return services[i];
-  const {food,extras}=menuItems[i].make();
-  const plate=new THREE.Group(),dinner=new THREE.Group();
-  const porcelain=services[0].plate.getObjectByName('Ceramic plate').clone();
-  porcelain.material=porcelain.material.clone();
-  porcelain.material.map=plateGlaze(food);
-  dinner.add(porcelain,food);
-  dinner.position.y=.068;
-  plate.add(dinner);
-  plate.visible=false;
-  plate.rotation.x=menuItems[i].tilt;
-  particles[0].group.add(plate);
-  lighting?.receive(plate);
-  const pieces=extras.map(x=>normalize(x));
-  const mounts=particles.map((item,j)=>{
-    if(!j)return;
-    const k=EXTRA_TYPES[j];
-    const flying=pieces[k].clone(true);
-    flying.visible=false;
-    item.group.add(flying);
-    return flying;
-  });
-  return services[i]={plate,mounts};
-}
-function selectCourse(i){
-  if(activeCourse===i)return;
-  const old=services[activeCourse],next=prepareCourse(i);
-  for(let j=1;j<particles.length;j++){
-    const a=particles[j],k=EXTRA_TYPES[j];
-    (activeCourse?old.mounts[j]:a.object).visible=false;
-    const piece=i?next.mounts[j]:a.object;
-    piece.visible=!i||![6,10,13,15,16,17].includes(j);
-    a.omitted=!piece.visible;
-    a.extraSize=i?menuItems[i].sizes[k]*(1+.14*Math.sin(j*3.53))/sizeRatio(a.spec):1;
-    a.massResponse=i?menuItems[i].weight[k]:weight[a.spec.kind];
-  }
-  activeCourse=i;
-  const name=document.querySelectorAll('.courses button')[i].textContent;
-  canvas.setAttribute('aria-label','תלת־ממד · '+name);
-  stage.setAttribute('aria-label','מנת '+name+' תלת־ממדית עם מרכיבים מרחפים');
 }
 
 function pixelPosition(x,y,z){
@@ -506,6 +463,8 @@ function layout() {
   if(!renderer)return;
   stageRect=stage.getBoundingClientRect();
   if(stageRect.width===0||stageRect.height===0)return;
+  const area=art.getBoundingClientRect();
+  for(const plate of plates)plate?.resize?.(stageRect,area);
   isMobile=stageRect.width<=600;
   const aspect=stageRect.width/stageRect.height;
   forceFrame=true;
@@ -578,7 +537,6 @@ function nearestIngredient(clientX,clientY) {
   let best=null,bestScore=Infinity;
   for(const item of particles){
     const px=stageRect.left+item.screenX,py=stageRect.top+item.screenY;
-    if(activeCourse&&item.index&&!services[activeCourse].mounts[item.index].visible)continue;
     const radius=Math.max(16,item.radius*item.extraSize);
     const distance=Math.hypot(clientX-px,clientY-py)/radius;
     const score=distance+(item.spec.kind==='plate'?.65:0);
@@ -598,6 +556,12 @@ function onPointerMove(event) {
   if(!stageRect||!event.isPrimary)return;
   pointerTarget.set(clamp((event.clientX-stageRect.left)/stageRect.width*2-1,-1,1),clamp((event.clientY-stageRect.top)/stageRect.height*2-1,-1,1));
   pointAt(event);
+  if(activeCourse){
+    const x=event.clientX-stageRect.left,y=event.clientY-stageRect.top;
+    if(movingPlate)movingPlate.move(x,y);
+    canvas.style.cursor=movingPlate?'grabbing':plates[activeCourse]?.contains(x,y)?'grab':'';
+    return;
+  }
   if(dragging&&lastDrag){
     dragging.targetDragY+=(event.clientX-lastDrag.x)*.012;
     dragging.targetDragX+=(event.clientY-lastDrag.y)*.009;
@@ -610,9 +574,18 @@ function onPointerMove(event) {
 }
 function onPointerDown(event) {
   if(!event.isPrimary||!loaded||event.button!==0)return;
-  if(event.pointerType==='touch')pointAt(event);
+  if(event.pointerType!=='mouse'){pointAt(event);return;}
+  if(!stageRect||transition)return;
+  if(activeCourse){
+    const plate=plates[activeCourse];
+    if(!paused&&plate?.grab(event.clientX-stageRect.left,event.clientY-stageRect.top)){
+      movingPlate=plate;
+      canvas.setPointerCapture(event.pointerId);
+      canvas.style.cursor='grabbing';
+    }
+    return;
+  }
   dragging=nearestIngredient(event.clientX,event.clientY);
-  if(event.pointerType==='touch'&&dragging?.spec.kind!=='plate'&&!paused)dragging=null;
   if(!dragging)return;
   lastDrag=new THREE.Vector2(event.clientX,event.clientY);
   dragging.kick=.035;
@@ -620,6 +593,12 @@ function onPointerDown(event) {
   canvas.style.cursor='grabbing';
 }
 function onPointerUp(event){
+  if(movingPlate){
+    movingPlate.release();
+    movingPlate=null;
+    if(event.pointerId!=null&&canvas.hasPointerCapture(event.pointerId))canvas.releasePointerCapture(event.pointerId);
+    canvas.style.cursor='';
+  }
   if(dragging){
     const released=dragging;
     dragging=null;lastDrag=null;
@@ -647,9 +626,6 @@ window.addEventListener('blur',onPointerUp);
 function onScroll() {
   clearCursor();
   const bounds=hero.getBoundingClientRect();
-  const value=navigation?.progress()??0;
-  if(Math.abs(value-courseTarget)>.535)courseTarget=Math.round(value);
-  if(!loaded&&navigation)staticPreview(courseTarget);
   scrollTarget=clamp(-bounds.top/(bounds.height*.7),0,1);
   forceFrame=true;
   if(stageRect)stageRect=stage.getBoundingClientRect();
@@ -725,143 +701,169 @@ function positionFlights(t,dt,w,h){
   }
 }
 
-function animate() {
-  const seconds=clock.getDelta();
-  const dt=Math.min(seconds,.067);
-  if(visible&&loaded){
-    if(paused&&!forceFrame&&!dragging&&pointer.lengthSq()<.000002&&Math.abs(scrollAmount-(reduceMotion.matches?0:scrollTarget))<.0001&&
-      !particles.some(a=>Math.abs(a.dragX-a.targetDragX)+Math.abs(a.dragY-a.targetDragY)+Math.abs(a.twist-a.targetTwist)>.0001)){
-      requestAnimationFrame(animate);return;
+
+function drawSchnitzel(dt,offset){
+  const enter=introductory?1-THREE.MathUtils.smoothstep(elapsed,0,1.45):0;
+  world.rotation.y=pointer.x*.052;
+  world.rotation.x=-pointer.y*.041;
+  const w=stageRect.width,h=stageRect.height,px=widthWorld/w;
+  const t=elapsed-1.88*(1-Math.exp(-elapsed/1.88));
+  flagWave?.(elapsed,dt,cursor);
+  positionFlights(t,dt,w,h);
+  for(const item of particles){
+    const s=item.spec,p=item.phase,m=item.motion;
+    item.twist=damp(item.twist,item.targetTwist,4,dt);
+    item.dragX=damp(item.dragX,item.targetDragX,7,dt);
+    item.dragY=damp(item.dragY,item.targetDragY,7,dt);
+    if(!item.index){
+      const bob=Math.sin(elapsed*1.03)*.013*item.baseScale;
+      const sweep=t*.209;
+      const yaw=sweep-.46*Math.sin(sweep)+pointer.x*.22-enter*.72;
+      item.group.position.set(item.base.x,item.base.y+bob-scrollAmount*.4-enter*.051*item.baseScale,scrollAmount*-.8);
+      item.group.rotation.set(item.dragX+.022*Math.sin(elapsed*.83)-pointer.y*.043,item.dragY,.027*Math.sin(elapsed*.64)+pointer.x*.034);
+      item.object.rotation.set(.552+.11*enter,yaw,0);
+      item.object.scale.setScalar(1/1.01);
+      item.group.scale.setScalar(item.baseScale*(1-scrollAmount*.105-enter*.019));
+      shadow.material.opacity=Math.max(0,.71-scrollAmount*.71-bob*.44);
+      continue;
     }
-    forceFrame=false;
-    if(!paused){
-      // Bound GPU cost on integrated graphics and restore clarity when the
-      // scene has headroom. CSS-space input and physics are unchanged.
-      if(!forceFrame&&seconds>.044)slowFrames++;
-      else slowFrames=Math.max(0,slowFrames-1);
-      fastFrames=seconds<.019?fastFrames+1:0;
-      const density=renderer.getPixelRatio();
-      const floor=stageRect.width<620?1.04:.84;
-      if(slowFrames>=16&&density>floor){
-        renderer.setPixelRatio(Math.max(floor,density-.22));slowFrames=0;
-      }else if(fastFrames>200&&density<idealRatio){
-        renderer.setPixelRatio(Math.min(idealRatio,density+.14));fastFrames=0;
-      }
-      if(elapsed>0 && particles[1].drawnX!=null)advanceFlow(dt);
-      elapsed+=dt;
-    }
-    pointer.lerp(paused?centerPointer:pointerTarget,1-Math.exp(-3.7*dt));
-    scrollAmount=damp(scrollAmount,reduceMotion.matches?0:scrollTarget,7,dt);
-    if(paused||courseTarget>.01)introductory=false;
-    const enter=introductory?1-THREE.MathUtils.smoothstep(elapsed,0,1.45):0;
-    // Critically damped settling in course space. Scroll position itself is
-    // never modified. Any trackpad or touch gesture can reverse the flight.
-    const delta=coursePosition-courseTarget,rate=9.1,travelTime=Math.min(seconds,.125);
-    const speed=courseSpeed+rate*delta,fade=Math.exp(-rate*travelTime);
-    coursePosition=courseTarget+(delta+speed*travelTime)*fade;
-    courseSpeed=(courseSpeed-rate*speed*travelTime)*fade;
-    if(paused||Math.abs(courseTarget-coursePosition)<.0007){coursePosition=courseTarget;courseSpeed=0;}
-    coursePosition=clamp(coursePosition,0,4);
-    const current=Math.round(coursePosition);
-    const fraction=Math.abs(coursePosition-current)*2;
-    const spread=1-THREE.MathUtils.smoothstep(fraction,.13,1);
-    const from=Math.floor(coursePosition),to=Math.ceil(coursePosition);
-    prepareCourse(from);prepareCourse(to);selectCourse(current);
-    navigation?.paint(coursePosition);
-    hero.style.setProperty('--title-pan',(-pointer.x*6)+'px');
-    world.rotation.y=pointer.x*.052;
-    world.rotation.x=-pointer.y*.041;
-    const w=stageRect.width,h=stageRect.height,px=widthWorld/w;
-    const t=elapsed-1.88*(1-Math.exp(-elapsed/1.88));
-    flagWave?.(elapsed,dt,cursor);
-    positionFlights(t,dt,w,h);
-    for(const item of particles){
-      const s=item.spec,p=item.phase,m=item.motion;
-      const isPlate=s.kind==='plate';
-      item.twist=damp(item.twist,item.targetTwist,4,dt);
-      item.dragX=damp(item.dragX,item.targetDragX,7,dt);
-      item.dragY=damp(item.dragY,item.targetDragY,7,dt);
-      if(isPlate){
-        const bob=Math.sin(elapsed*1.03)*.013*item.baseScale;
-        const sweep=t*.209;
-        const yaw=sweep-.46*Math.sin(sweep)+pointer.x*.22-enter*.72;
-        item.group.position.set(item.base.x,item.base.y+bob-scrollAmount*.4-enter*.051*item.baseScale,scrollAmount*-.8);
-        item.group.rotation.set(item.dragX+.022*Math.sin(elapsed*.83)-pointer.y*.043,item.dragY,.027*Math.sin(elapsed*.64)+pointer.x*.034);
-        services.forEach(({plate},i)=>{
-          plate.visible=i===from||i===to;
-          if(!plate.visible)return;
-          const offset=i-coursePosition,away=Math.abs(offset);
-          plate.position.set(-offset*(.88+.13*away),.054*Math.sin(away*Math.PI),-.25*away);
-          plate.rotation.set(menuItems[i].tilt+.11*enter,yaw+offset*1.9,offset*.22);
-          plate.scale.setScalar((i?1:1/1.01)*(1-THREE.MathUtils.smoothstep(away,.12,.96)*.998));
-        });
-        item.group.scale.setScalar(item.baseScale*(1-scrollAmount*.105-enter*.019));
-        shadow.material.opacity=Math.max(0,.71-scrollAmount*.71-bob*.44)*(.3+.7*spread);
-        continue;
-      }
-      const z=item.depth;
-      const factor=(24-z)/24;
-      item.drawnX=m.x;item.drawnY=m.y;
-      const bloom=enter*(.32+.14*Math.cos(p));
-      const launch=1-bloom+.24*(1-spread);
-      item.group.position.set(item.sx*px*factor*launch,-item.sy*px*factor*launch,z);
-      const tumble=Math.sin(.59*t+p)*THREE.MathUtils.smoothstep(t,0,2);
-      const bank=m.x/item.flowRadius, pitch=m.y/item.flowRadius;
-      // Slow down around both cut faces, moving smoothly through the rim.
-      const phase=t*s.spin*.83;
-      const spinning=s.kind==='tomato'||s.kind==='cucumber'
-        ?phase-.16*Math.sin(2*phase)
-        :s.kind==='lemon'?phase-.225*Math.sin(2*phase)
-        :t*s.spin*.9;
-      item.group.rotation.set(s.pose[0]*(current?.24:.45)+tumble*.31+item.dragX+pitch*.39,
-        s.pose[1]*.35+(current?phase*.72:spinning)+item.twist+item.dragY+m.spin+enter*1.3*Math.cos(p),
-        (current?.43*Math.sin(p):s.pose[2])+Math.sin(t*.45+p)*.52*THREE.MathUtils.smoothstep(t,0,2)-bank*.34+enter*.89+(current-coursePosition)*1.9);
-      item.group.visible=!item.omitted&&spread>.015;
-      item.group.scale.setScalar(item.radius*2*px*factor*item.visualScale*(1-scrollAmount*.16)*item.extraSize*spread*(1-enter*.018));
-    }
-    trackIngredients();
-    lighting?.frame(renderer,particles,elapsed,dt,cursor,w,h,current,spread*(1-enter*.018),paused);
-    stage.style.opacity=String(1-scrollAmount*.8);
-    renderer.render(scene,camera);
-    if(!stage.classList.contains('ready'))stage.classList.add('ready');
+    const z=item.depth;
+    const factor=(24-z)/24;
+    item.drawnX=m.x;item.drawnY=m.y;
+    const launch=1-enter*(.32+.14*Math.cos(p));
+    item.group.position.set(item.sx*px*factor*launch,-item.sy*px*factor*launch,z);
+    const tumble=Math.sin(.59*t+p)*THREE.MathUtils.smoothstep(t,0,2);
+    const bank=m.x/item.flowRadius,pitch=m.y/item.flowRadius;
+    const phase=t*s.spin*.83;
+    const spinning=s.kind==='tomato'||s.kind==='cucumber'
+      ?phase-.16*Math.sin(2*phase)
+      :s.kind==='lemon'?phase-.225*Math.sin(2*phase):t*s.spin*.9;
+    item.group.rotation.set(s.pose[0]*.45+tumble*.31+item.dragX+pitch*.39,
+      s.pose[1]*.35+spinning+item.twist+item.dragY+m.spin+enter*1.3*Math.cos(p),
+      s.pose[2]+Math.sin(t*.45+p)*.52*THREE.MathUtils.smoothstep(t,0,2)-bank*.34+enter*.89);
+    item.group.scale.setScalar(item.radius*2*px*factor*item.visualScale*(1-scrollAmount*.16)*(1-enter*.018));
   }
-  requestAnimationFrame(animate);
+  trackIngredients();
+  lighting?.frame(renderer,particles,elapsed,dt,cursor,w,h,0,1-enter*.018,paused);
+  if(offset)camera.setViewOffset(w,h,-offset,0,w,h);
+  renderer.render(scene,camera);
+  if(offset)camera.clearViewOffset();
 }
 
-async function init() {
+function renderSlide(index,dt,offset){
+  if(!index){drawSchnitzel(dt,offset);return;}
+  const plate=plates[index];
+  plate.draw({time:elapsed,dt,cursor,pointer,paused,offset});
+  renderer.render(plate.scene,plate.camera);
+}
+
+function animate(){
+  requestAnimationFrame(animate);
+  const seconds=clock.getDelta(),dt=Math.min(seconds,.067);
+  if(!visible||!loaded||!ready(activeCourse)||!stageRect)return;
+  if(paused&&!forceFrame&&!transition&&!dragging&&
+    !particles.some(a=>Math.abs(a.dragX-a.targetDragX)+Math.abs(a.dragY-a.targetDragY)+Math.abs(a.twist-a.targetTwist)>.0001))return;
+  forceFrame=false;
+  if(!paused){
+    slowFrames=seconds>.044?slowFrames+1:Math.max(0,slowFrames-1);
+    fastFrames=seconds<.019?fastFrames+1:0;
+    const density=renderer.getPixelRatio(),floor=stageRect.width<620?1.04:.92;
+    if(slowFrames>=16&&density>floor){
+      renderer.setPixelRatio(Math.max(floor,density-.22));slowFrames=0;
+    }else if(fastFrames>200&&density<idealRatio){
+      renderer.setPixelRatio(Math.min(idealRatio,density+.14));fastFrames=0;
+    }
+    if(activeCourse===0&&particles[1].drawnX!=null)advanceFlow(dt);
+    else follow(cursor,dt);
+    elapsed+=dt;
+  }
+  if(!paused)pointer.lerp(pointerTarget,1-Math.exp(-3.7*dt));
+  scrollAmount=paused?0:damp(scrollAmount,scrollTarget,7,dt);
+  if(paused||activeCourse!==0)introductory=false;
+  hero.style.setProperty('--title-pan',(-pointer.x*6)+'px');
+  let shift=0;
+  renderer.clear();
+  if(transition){
+    const progress=paused?1:clamp((performance.now()-transition.start)/740,0,1);
+    const ease=progress*progress*progress*(10+progress*(6*progress-15));
+    const travel=stageRect.width*transition.dir;
+    if(progress<1){
+      renderSlide(transition.from,dt,travel*ease);
+      renderer.clearDepth();
+      shift=travel*(ease-1);
+    }else{
+      transition=null;
+      stage.classList.remove('sliding');
+    }
+  }
+  renderSlide(activeCourse,dt,shift);
+  if(!stage.classList.contains('ready'))stage.classList.add('ready');
+  window.__restaurantReady=true;
+}
+
+const plates=[],pending=[];
+const ready=i=>!!plates[i];
+async function prepare(i){
+  if(!loaded)return;
+  if(pending[i])return pending[i];
+  pending[i]=(async()=>{
+    if(i===0){
+      await Promise.all(assetKinds.map(loadModel));
+      await assemblePlate();
+      setupIngredients();
+      lighting=details(scene,stage);
+      lighting.receive(particles[0].object);
+      plates[0]={scene,camera};
+    }else{
+      plates[i]=await loadPlate(menuItems[i],gltfLoader);
+    }
+    layout();
+    if(activeCourse===i)forceFrame=true;
+  })().catch(err=>{
+    console.error('3D '+menuItems[i].id,err);
+    pending[i]=null;
+    if(activeCourse===i)staticPreview(i);
+  });
+  return pending[i];
+}
+
+function choose(i,previous,dir,animateChange){
+  if(dragging||movingPlate)onPointerUp({});
+  clearCursor();
+  activeCourse=i;
+  forceFrame=true;
+  transition=animateChange&&ready(previous)&&ready(i)?{from:previous,dir,start:performance.now()}:null;
+  stage.classList.toggle('sliding',!!transition);
+  if(!ready(i)){
+    staticPreview(i);
+    if(loaded)prepare(i);
+  }else{
+    stage.querySelectorAll('.course-poster').forEach(p=>p.hidden=true);
+  }
+}
+
+async function init(){
+  courseNav(hero,choose,()=>paused);
   try{
-    navigation=courseNav(hero,reduceMotion,onScroll);
-    onScroll();
     setupScene();
-    await Promise.all(assetKinds.map(loadModel));
-    await assemblePlate();
-    setupIngredients();
-    lighting=details(scene,stage);
-    lighting.receive(services[0].plate);
-    onScroll();coursePosition=courseTarget;
+    renderer.autoClear=false;
+    loaded=true;
     layout();
     new ResizeObserver(layout).observe(stage);
     new IntersectionObserver(entries=>{visible=entries[0].isIntersecting;},{rootMargin:'150px'}).observe(hero);
-    loaded=true;
-    status.textContent='הסצנה מוכנה. גללו או בחרו מנה. העבירו את הסמן ליד המרכיבים כדי להעיף אותם וגררו את הצלחת כדי לסובב אותה.';
-    window.__restaurantReady=true;
     animate();
-    let next=1;
-    const prewarm=()=>{
-      if(next>4)return;
-      if(!dragging&&visible&&Math.abs(coursePosition-courseTarget)<.02)prepareCourse(next++);
-      if(next<=4)setTimeout(()=>window.requestIdleCallback?requestIdleCallback(prewarm,{timeout:1600}):prewarm(),680);
-    };
-    setTimeout(prewarm,2350);
+    await prepare(activeCourse);
+    // A deep link to a particular plate starts with its own model. Fetch
+    // neighbours afterwards so the first render never waits for the menu.
+    if(!navigator.connection?.saveData){
+      for(const i of [1,2,0])if(!pending[i])await prepare(i);
+    }
   }catch(error){
     console.error('3D scene:',error);
     loaded=false;
-    stage.classList.remove('ready');
-    staticPreview(courseTarget);
-    status.textContent='התמונה מוצגת. תלת־ממד אינו זמין בדפדפן זה.';
+    staticPreview(activeCourse);
     motionButton.hidden=true;
     document.body.classList.add('paused');
-
     window.__restaurantError=String(error);
   }
 }

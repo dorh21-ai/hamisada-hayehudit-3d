@@ -16,9 +16,24 @@ test('Production HTML references existing local assets and versioned bundles', a
   }
 })
 
-test('All six GLB models are complete and contain their own textures', async () => {
+test('The slider and its poster images work without a scroll journey', async () => {
+  const html = await readFile('dist/index.html', 'utf8')
+  const labels = [...html.matchAll(/<button[^>]*aria-controls="scene-stage"[^>]*><span[^>]*>([^<]+)<\/span>/g)].map(m=>m[1])
+  assert.deepEqual(labels, ['שניצל הבית','פילה סלמון בטריאקי','מרק עוף'])
+  for(const file of ['salmon.webp','chicken-soup.webp']){
+    assert.ok(html.includes('data-src="./assets/'+file+'"'))
+    const poster = await readFile('dist/assets/'+file)
+    assert.equal(poster.toString('ascii',8,12),'WEBP')
+  }
+  const css = await readFile('src/styles.css','utf8')
+  for(const [,file] of css.matchAll(/url\(["']?\.\/assets\/([^'")]+)["']?\)/g))await access('dist/assets/'+file)
+  const nav = await readFile('src/courses.js','utf8')
+  assert.doesNotMatch(nav,/scrollTo\(|scrollBy\(|--travel/)
+})
+
+test('Every GLB contains geometry, indices and embedded textures', async () => {
   const names = (await readdir('dist/assets')).filter(n => n.endsWith('.glb'))
-  assert.deepEqual(names.sort(), ['citrus.glb', 'cucumber.glb', 'cutlet.glb', 'potato-half.glb', 'potato-wedge.glb', 'tomato.glb'])
+  assert.deepEqual(names.sort(), ['bowl-dish.glb', 'citrus.glb', 'cucumber.glb', 'cutlet.glb', 'garnish-salmon.glb', 'garnish-soup.glb', 'potato-half.glb', 'potato-wedge.glb', 'teriyaki-salmon.glb', 'tomato.glb'])
   for (const name of names) {
     const bytes = await readFile('dist/assets/' + name)
     assert.equal(bytes.subarray(0, 4).toString(), 'glTF', name)
@@ -26,6 +41,17 @@ test('All six GLB models are complete and contain their own textures', async () 
     assert.equal(bytes.readUInt32LE(8), bytes.length, name)
     const model = JSON.parse(bytes.subarray(20, 20 + bytes.readUInt32LE(12)))
     assert.ok(model.meshes.length > 0, name)
+    if(name.startsWith('garnish-')){
+      const count=name.includes('salmon')?12:15
+      assert.equal(model.nodes.length,count)
+      assert.equal(new Set(model.nodes.map(n=>n.extras.order)).size,count)
+    }
+    if(name==='teriyaki-salmon.glb'){
+      assert.equal(model.meshes.filter(n=>/fillet/i.test(n.name)).length,2)
+      assert.ok(model.meshes.some(n=>/flag/i.test(n.name)))
+    }
+    if(name==='bowl-dish.glb')assert.ok(model.meshes.length>=6)
+    assert.ok(model.meshes.every(m=>m.primitives.every(prim=>model.accessors[prim.attributes.POSITION].count>=3&&model.accessors[prim.indices]?.count>=3)),name)
     assert.ok((model.images || []).every(i => i.bufferView !== undefined || i.uri?.startsWith('data:')), name)
   }
 })
