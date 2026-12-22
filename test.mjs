@@ -31,6 +31,27 @@ test('The slider and its poster images work without a scroll journey', async () 
   assert.doesNotMatch(nav,/scrollTo\(|scrollBy\(|--travel/)
 })
 
+test('The alternate Shabbat plate includes a looping flag and a matching still', async () => {
+  const html = await readFile('dist/index.html','utf8')
+  for(const [mode,suffix] of [['still','-still'],['motion','']]){
+    const file='assets/page/shabbat-puree'+suffix+'.webp'
+    assert.ok(html.includes('data-puree-'+mode+'="./'+file+'"'))
+    const img=await readFile('dist/'+file)
+    assert.equal(img.toString('ascii',8,12),'WEBP')
+    assert.equal(img.readUIntLE(24,3)+1,2336)
+    assert.equal(img.readUIntLE(27,3)+1,1752)
+    const durations=[]
+    for(let k=12;k<img.length;){
+      const size=img.readUInt32LE(k+4)
+      if(img.toString('ascii',k,k+4)==='ANIM')assert.equal(img.readUInt16LE(k+12),0)
+      if(img.toString('ascii',k,k+4)==='ANMF')durations.push(img.readUIntLE(k+20,3))
+      k+=8+size+(size%2)
+    }
+    assert.equal(durations.length,mode==='motion'?60:0)
+    assert.equal(durations.reduce((a,b)=>a+b,0),mode==='motion'?2000:0)
+  }
+})
+
 test('Every GLB contains geometry, indices and embedded textures', async () => {
   const names = (await readdir('dist/assets')).filter(n => n.endsWith('.glb'))
   assert.deepEqual(names.sort(), ['bowl-dish.glb', 'citrus.glb', 'cucumber.glb', 'cutlet.glb', 'delivery-box.glb', 'garnish-salmon.glb', 'garnish-soup.glb', 'potato-half.glb', 'potato-wedge.glb', 'teriyaki-salmon.glb', 'tomato.glb'])
