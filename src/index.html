@@ -5,9 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#dc4c34">
   <title>המסעדה היהודית | משובח!</title>
-  <meta name="description" content="אוכל של בית ברמה של מסעדה. העבירו את העכבר ליד הירקות כדי להעיף אותם וסובבו את המנה בתלת־ממד.">
+  <meta name="description" content="אוכל של בית ברמה של מסעדה. סעודות שבת, שוק אוכל באמצע השבוע, משלוחים, איסוף עצמי ואירועים במסעדה היהודית בבני ברק.">
   <meta property="og:title" content="המסעדה היהודית | משובח!">
   <meta property="og:locale" content="he_IL">
+  <link rel="icon" type="image/svg+xml" href="./assets/restaurant-icon.svg">
   <link rel="stylesheet" href="./styles.css">
 </head>
 <body>
@@ -15,20 +16,20 @@
     <div class="journey" id="top">
     <section class="hero" aria-label="המסעדה היהודית" data-course="0">
       <header class="header">
-        <a class="logo" href="https://jewishrestaurant.online/home" aria-label="המסעדה היהודית – בית">
+        <a class="logo" href="#top" aria-label="המסעדה היהודית – בית">
           <img src="./assets/logo.png" alt="המסעדה היהודית" width="494" height="106">
         </a>
         <nav id="main-menu" aria-label="תפריט ראשי">
           <a href="#top"><span class="label home">בית</span></a>
-          <a href="#about"><span class="label delivery">משלוחים ואיסוף</span></a>
+          <a href="#delivery"><span class="label delivery">משלוחים ואיסוף</span></a>
           <a href="#about"><span class="label about-us">אודות</span></a>
-          <a href="https://jewishrestaurant.online/home"><span class="label contact">צור קשר</span></a>
-          <a href="https://jewishrestaurant.online/home"><span class="label gift">גיפט קארד</span></a>
-          <a class="weekday-link" href="https://jewishrestaurant.online/home"><span class="label week">להזמין לאמצע השבוע</span></a>
+          <a href="#contact"><span class="label contact">צור קשר</span></a>
+          <a href="https://jewish-restaurant.co.il/גיפט-קארד/"><span class="label gift">גיפט קארד</span></a>
+          <a class="weekday-link" href="#weekday"><span class="label week">להזמין לאמצע השבוע</span></a>
         </nav>
         <div class="header-actions">
-          <a class="button button-light" href="https://jewishrestaurant.online/home"><span class="label shabbat">להזמין אוכל לשבת</span></a>
-          <a class="button button-light" href="https://jewishrestaurant.online/home"><span class="label week">להזמין לאמצע השבוע</span></a>
+          <a class="button button-light" href="#shabbat"><span class="label shabbat">להזמין אוכל לשבת</span></a>
+          <a class="button button-light" href="#weekday"><span class="label week">להזמין לאמצע השבוע</span></a>
         </div>
         <button type="button" class="menu-toggle" aria-label="פתיחת תפריט" aria-expanded="false" aria-controls="main-menu">
           <span></span><span></span>
@@ -81,25 +82,7 @@
       <div class="sr-only" id="scene-status" role="status" aria-live="polite">טוען את הסצנה</div>
     </section>
     </div>
-    <section class="about" id="about">
-      <div class="ticker" aria-hidden="true">
-        <div class="ticker-track">
-          <span>טעם של בית</span><i>✳</i><span>טרי. כשר. משובח!</span><i>✳</i><span>שבת שלום</span><i>✳</i>
-          <span>טעם של בית</span><i>✳</i><span>טרי. כשר. משובח!</span><i>✳</i><span>שבת שלום</span><i>✳</i>
-        </div>
-      </div>
-      <div class="about-content">
-        <div class="about-copy">
-          <h2>מהמטבח שלנו<br>אל השולחן שלכם.</h2>
-          <p>מנות ביתיות, מתכונים אהובים ומטבח יהודי אותנטי. בחרו את המנות שלכם והגיעו ישר לטעם של בית.</p>
-          <div class="about-actions">
-            <a class="button button-dark" href="https://jewishrestaurant.online/home">להזמנת אוכל</a>
-          </div>
-        </div>
-        <img src="./assets/logo.png" alt="המסעדה היהודית" class="about-logo">
-      </div>
-    </section>
-  </main>
+    <!-- page-sections -->
   <script defer src="./bundle.js"></script>
 </body>
 </html>

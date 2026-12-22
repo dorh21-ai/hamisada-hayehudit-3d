@@ -1,4 +1,7 @@
 :root {
+  --olive: #535b32;
+  --rust: #87382a;
+  --paper: #fbfaf8;
   --red: #dc4c34;
   --cream: #fbfaf8;
   --warm-cream: #fcecdf;
@@ -12,6 +15,8 @@
 }
 * { box-sizing: border-box; }
 html { scroll-behavior: smooth; }
+html:has(body.paused) { scroll-behavior: auto; }
+body.paused *, body.paused *::before, body.paused *::after { animation-play-state: paused !important; }
 body { margin: 0; overflow-x: clip; }
 button, a { font: inherit; }
 a { color: inherit; text-decoration: none; }
@@ -141,7 +146,7 @@ img { display: block; max-width: 100%; }
 .stamp>svg { display:block; width:100%; height:auto; }
 .stamp>svg path:first-of-type { transform-origin:102px 102px; animation:stamp-float 29s linear infinite; }
 @keyframes stamp-float { to {transform:rotate(360deg)} }
-.paused .stamp>svg path:first-of-type,.paused .ticker-track { animation-play-state:paused; }
+.paused .stamp>svg path:first-of-type { animation-play-state:paused; }
 .paused .yummy,.paused .courses button,.paused #food-canvas { transition:none; }
 .scene-stage {
   position:absolute;
@@ -210,23 +215,6 @@ img { display: block; max-width: 100%; }
 }
 .motion-icon { width:11px; height:12px; border-left:3px solid currentColor; border-right:3px solid currentColor; }
 .motion-toggle[aria-pressed=true] .motion-icon { border:0; width:0; height:0; border-top:7px solid transparent; border-bottom:7px solid transparent; border-left:10px solid currentColor; }
-.about { position:relative; background:#f6eedf; color:var(--ink); overflow:hidden; padding-top:5.5vw; }
-.ticker {
-  position:relative; margin:-2vw -3vw 0; padding:1.4vw 0; background:var(--gold); color:#b83828;
-  transform:rotate(-3.8deg); overflow:hidden; direction:rtl; box-shadow:0 8px 30px #60200e16;
-}
-.ticker-track { display:flex; align-items:center; gap:2.8vw; width:max-content; will-change:transform; animation:ticker 25s linear infinite; font-size:clamp(28px,4.6vw,82px); font-weight:900; }
-.ticker-track i { color:var(--red); font-style:normal; font-size:.75em; }
-@keyframes ticker { to {transform:translateX(50%);} }
-.about-content { max-width:1440px; margin:auto; padding:clamp(68px,9vw,156px) 8vw 100px; display:flex; align-items:center; justify-content:space-between; gap:8vw; }
-.about-copy { max-width:630px; }
-.about h2 { font-size:clamp(43px,5.8vw,95px); line-height:.96; letter-spacing:-.05em; margin:0 0 24px; color:#b83828; font-weight:900; }
-.about p { max-width:36ch; font-size:clamp(17px,1.4vw,24px); line-height:1.6; margin:0 0 30px; }
-.button-dark { background:var(--red); color:#fff; min-height:52px; }
-.about-actions { display:flex; gap:12px; align-items:center; flex-wrap:wrap; }
-.button-outline { background:transparent; color:var(--ink); border:1px solid #9d5d43; min-height:52px; }
-.button-outline:disabled { opacity:.65; cursor:wait; }
-.about-logo { width:34%; transform:rotate(4deg); }
 @media (min-width:901px) and (max-width:1080px) {
   .header { font-size:13px; }
   .header nav { gap:1.3em; }
@@ -277,8 +265,6 @@ img { display: block; max-width: 100%; }
   .tagline .kosher { width:43%; bottom:108%; }
   .courses { font-size:clamp(16px,2.25vw,20px); top:auto; bottom:calc(12px + env(safe-area-inset-bottom)); transform:translateX(-50%); left:50%; }
   .motion-toggle { bottom:calc(12px + env(safe-area-inset-bottom)); left:2.5%; }
-  .about-content { flex-direction:column; align-items:flex-start; gap:35px; }
-  .about-logo { width:min(68%,280px); align-self:center; }
 }
 @media (min-width:601px) and (max-width:900px) and (orientation:portrait) {
   .hero-art .headline { top:12%; }
@@ -344,4 +330,11 @@ img { display: block; max-width: 100%; }
 @media (prefers-reduced-motion:reduce) {
   html { scroll-behavior:auto; }
   *,*::before,*::after { animation-duration:.001ms!important; transition-duration:.001ms!important; }
+}
+/* Retain the original display lettering and reflow the smaller body copy on compact screens. */
+.reading-copy { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+@media (max-width:1200px) {
+  .print-copy { display:none; }
+  .reading-copy { position:static; display:block; width:auto; height:auto; clip-path:none; font-size:clamp(15px,1.48vw,18px); line-height:1.35; text-wrap:pretty; }
+  .reading-copy strong { color:#bd371f; }
 }

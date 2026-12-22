@@ -9,6 +9,10 @@ import { arrange } from './plating.js';
 import { condensation,flagMotion,details,finishChicken } from './details.js';
 import { menuItems,courseNav } from './courses.js';
 import { loadPlate } from './plates.js';
+import { initStory } from './story.js';
+import { initMarket } from './market.js';
+import { initDelivery } from './delivery.js';
+import { initTail } from './tail.js';
 
 const hero = document.querySelector('.hero');
 const stage = document.getElementById('scene-stage');
@@ -17,16 +21,21 @@ const motionButton = document.getElementById('motion-toggle');
 const menu = document.querySelector('.menu-toggle');
 const nav = document.querySelector('.header nav');
 
-menu.addEventListener('click', () => {
-  const open = nav.classList.toggle('open');
+function setMenu(open) {
+  nav.classList.toggle('open',open);
   menu.setAttribute('aria-expanded', String(open));
   menu.setAttribute('aria-label', open ? 'סגירת תפריט' : 'פתיחת תפריט');
-});
-nav.addEventListener('click', () => {
-  nav.classList.remove('open');
-  menu.setAttribute('aria-expanded', 'false');
-  menu.setAttribute('aria-label', 'פתיחת תפריט');
-});
+  if (open) nav.querySelector('a').focus({preventScroll:true});
+}
+menu.addEventListener('click', () => setMenu(!nav.classList.contains('open')));
+nav.addEventListener('click', () => setMenu(false));
+const header = menu.closest('.header');
+for (const type of ['pointerdown', 'focusin']) {
+  document.addEventListener(type, event => {
+    if (nav.classList.contains('open') && !header.contains(event.target)) setMenu(false);
+  });
+}
+header.querySelector('.header-actions').addEventListener('click', () => setMenu(false));
 
 document.addEventListener('keydown', e=>{
   if(e.key==='Escape'&&nav.classList.contains('open')){
@@ -855,16 +864,20 @@ async function init(){
     await prepare(activeCourse);
     // A deep link to a particular plate starts with its own model. Fetch
     // neighbours afterwards so the first render never waits for the menu.
-    if(!navigator.connection?.saveData){
-      for(const i of [1,2,0])if(!pending[i])await prepare(i);
+    for (const i of [1,2,0]) {
+      if (!visible || paused || navigator.connection?.saveData) break;
+      if (!pending[i]) await prepare(i);
     }
   }catch(error){
     console.error('3D scene:',error);
     loaded=false;
     staticPreview(activeCourse);
-    motionButton.hidden=true;
-    document.body.classList.add('paused');
+
     window.__restaurantError=String(error);
   }
 }
 init();
+initStory();
+initMarket();
+initDelivery();
+initTail();

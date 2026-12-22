@@ -1,0 +1,160 @@
+.story-strips, .kitchen { position:relative; overflow:clip; }
+.story-strips { height:29.48vw; background:var(--red); }
+.story-strips img, .strip-paper { position:absolute; left:0; width:100%; }
+.strip-script { top:-1.02vw; }
+.strip-yellow { top:2.86vw; }
+.strip-paper { width:114%; height:5.94vw; left:-7%; top:19.25vw; background:var(--paper); transform:rotate(2.326deg); }
+.strip-copy { top:18.7vw; }
+.story-strips .strip-star { width:2.29%; left:68.63%; top:22.07vw; }
+.story-strips .strip-star + .strip-star { left:44.05%; top:20.93vw; }
+.story-strips .strip-star + .strip-star + .strip-star { left:8.69%; top:19.73vw; }
+.kitchen { height:49.27vw; background:var(--paper); }
+.kitchen-photo {
+  position:absolute; height:auto; border-radius:2.6vw; box-shadow:0 2.1vw 2.05vw #0004;
+  transform:rotate(var(--lean)); transition:transform .6s cubic-bezier(.17,.76,.22,1);
+}
+.left-roll { width:18.73%; left:4.8%; top:4.75vw; --lean:-16.81deg; }
+.right-roll { width:23.19%; left:74.78%; top:20.44vw; --lean:17.23deg; }
+.kitchen-frame {
+  position:absolute; left:29.06%; width:40.78%; top:5.47vw; aspect-ratio:783/704;
+  background:var(--gold); color:var(--ink);
+}
+.kitchen-frame::before, .kitchen-frame::after { content:""; position:absolute; pointer-events:none; }
+.kitchen-frame::before { inset:3.2% 2.95%; background:var(--paper); }
+.kitchen-frame::after { inset:1.54% 1.43%; border:clamp(1px,.16vw,4px) dotted var(--paper); }
+.kitchen-frame h2, .kitchen-chefs, .kitchen-frame p { position:absolute; margin:0; }
+.kitchen-frame h2 { top:21.54%; width:62.71%; left:19.92%; }
+.kitchen-frame h2 img, .kitchen-frame p img { width:100%; }
+.kitchen-chefs { width:31.94%; left:18.65%; top:10.22%; }
+.kitchen-frame p { width:66.42%; top:62.36%; left:16.6%; border-top:max(1px,.156vw) solid var(--red); padding-top:5.15%; }
+.kitchen-frame p img { width:98.27%; }
+.sabbath {
+  background:var(--red); position:relative; display:grid; color:#fcecdd;
+  padding:1.51vw 3.8vw 1.7vw;
+  grid-template-columns:46.16% 50.34%; justify-content:space-between;
+  grid-template-areas:"intro table" "tools table" "list table"; grid-template-rows:auto auto 1fr;
+}
+.sabbath [hidden] { display:none !important; }
+.sabbath h2, .sabbath p, .sabbath h3 { margin:0; }
+.meal-intro { grid-area:intro; padding-top:.86vw; }
+.meal-intro h2 img { width:97.73%; }
+.meal-intro p img { width:93.9%; margin:3.44% 1.1% 0 0; }
+.meal-tools { grid-area:tools; display:flex; justify-content:space-between; align-items:center; margin:2.64% 0 4%; }
+.meal-choices {
+  display:flex; width:40.35%; aspect-ratio:330/75; min-height:40px; padding:.74%; background:#ad321e; border-radius:100px;
+}
+.meal-choices button {
+  width:46.5%; padding:0; display:grid; place-items:center; border-radius:80px; background:none; border:1px solid transparent;
+  transition:background-color .28s, border-color .28s;
+}
+.meal-choices button+button { width:53.5%; }
+.meal-choices button[aria-pressed="true"] { background:var(--red); border-color:#fcecdf; }
+.meal-choices button img { width:72%; }
+.meal-choices button+button img { width:84%; }
+.order-meal {
+  display:grid; place-items:center; width:28.85%; aspect-ratio:236/75; min-height:40px; background:var(--gold);
+  border-radius:100px; transition:transform .25s,box-shadow .25s;
+}
+.order-meal:focus-visible { outline-color:var(--paper); }
+.order-meal img { width:67%; }
+.sabbath-table { grid-area:table; position:relative; overflow:hidden; border-radius:2.6vw; height:44.48vw; }
+.table-base { position:absolute; width:104.03%; max-width:none; height:auto; left:0; top:0; }
+.table-salads {
+  position:absolute; left:11.76%; top:12.76%; width:71.33%; height:auto; border-radius:6.28%;
+  box-shadow:0 1.5vw 1.8vw #28150250; transition:transform .55s cubic-bezier(.23,.67,.29,1), opacity .42s;
+}
+.show-challah .table-salads { opacity:0; transform:scale(.89) rotate(-4deg); }
+.meal-list { grid-area:list; width:98.5%; border-top:1px solid #fcecdfa1; }
+.meal-item { border-bottom:1px solid #fcecdfa1; }
+.meal-item button {
+  background:none; display:flex; justify-content:flex-start; align-items:center;
+  width:100%; height:4.55vw; min-height:44px; padding:0; border:0; color:inherit;
+}
+.meal-item:first-child button { height:5.1vw; }
+.meal-item:last-child button { height:4.88vw; }
+.meal-item button[aria-expanded="true"] { height:4.56vw; padding-top:.23vw; }
+.meal-item button img { height:clamp(24px,2.74vw,100px); width:auto; transition:transform .25s; }
+.meal-item[data-course-name="fish"] button img { height:clamp(22px,2.45vw,94px); }
+.meal-item p { font-size:clamp(14px,1.17vw,30px); line-height:1.2; padding:0 0 .81vw; text-wrap:pretty; }
+.salad-label { width:97.9%; }
+@media (hover:hover) {
+  body:not(.paused) .kitchen-photo:hover { transform:translateY(-.9vw) rotate(calc(var(--lean)*.84)); }
+  body:not(.paused) .order-meal:hover { transform:translateY(-3px); box-shadow:0 .4em 1em #80241035; }
+  body:not(.paused) .meal-item button:hover img { transform:translateX(-6px); }
+  .meal-choices button:hover { border-color:var(--paper); }
+}
+@media (min-width:761px) and (max-width:1100px) {
+  .meal-tools { margin:4% 0; }
+  .meal-choices { width:52%; }
+  .order-meal { width:39%; }
+  .sabbath { padding-block:3vw; }
+  .sabbath-table { min-height:100%; }
+  .table-base { height:100%; object-fit:cover; }
+  .table-salads { top:50%; translate:0 -50%; }
+}
+@media (max-width:760px) {
+  .story-strips { height:46vw; }
+  .story-strips > img, .story-strips > div { scale:1.55; transform-origin:50% 0; }
+  .story-strips .strip-copy { top:29.2vw; }
+  .story-strips .strip-yellow { top:4vw; }
+  .story-strips .strip-paper { top:29.8vw; }
+  .story-strips .strip-star { top:34.4vw; left:79.4%; }
+  .story-strips .strip-star + .strip-star { top:32.7vw; left:41.5%; }
+  .story-strips .strip-star + .strip-star + .strip-star { display:none; }
+  .kitchen { height:123vw; }
+  .kitchen-frame { width:85%; left:7.5%; top:22vw; }
+  .kitchen-frame::after { border-width:1.4px; }
+  .kitchen-photo { border-radius:4vw; box-shadow:0 3vw 4vw #0003; z-index:1; }
+  .left-roll { width:24%; top:3.5vw; left:-1vw; }
+  .right-roll { width:36%; top:91vw; left:69vw; }
+  .sabbath {
+    display:flex; flex-direction:column; padding:10vw 6vw;
+  }
+  .meal-intro h2 img { width:100%; }
+  .meal-intro p img { width:100%; margin:5vw auto; }
+  .meal-tools { margin:0 0 6vw; }
+  .meal-choices { width:53%; padding:3px; min-height:44px; }
+  .meal-choices button img { width:86%; }
+  .meal-choices button+button img { width:93%; }
+  .order-meal { width:42%; min-height:44px; }
+  .order-meal img { width:77%; }
+  .sabbath-table { border-radius:5.4vw; height:74vw; }
+  .table-base { top:-5vw; }
+  .table-salads { width:65%; left:15%; top:11%; }
+  .meal-list { width:100%; margin-top:6vw; }
+  .meal-item button, .meal-item:first-child button, .meal-item:last-child button, .meal-item button[aria-expanded="true"] { height:max(13vw,50px); }
+  .meal-item button img { height:6.6vw; }
+  .meal-item[data-course-name="fish"] button img { height:5.9vw; }
+  .meal-item p { font-size:clamp(15px,3.9vw,19px); padding:0 0 3vw; line-height:1.35; }
+  .meal-item button::after { content:'+'; font-size:26px; margin-inline-start:auto; }
+  .meal-item button[aria-expanded=true]::after { content:'−'; }
+}
+@media (max-width:1200px) {
+  .kitchen { display:flex; justify-content:center; align-items:center; min-height:50vw; height:auto; padding:5vw 0; }
+  .kitchen-frame { position:relative; inset:auto; width:47%; aspect-ratio:auto; padding:9.9% 6.2% 5%; }
+  .kitchen-frame h2, .kitchen-frame p { position:relative; inset:auto; width:100%; }
+  .kitchen-chefs { width:37.4%; top:3.77vw; left:11.4%; }
+  .kitchen-frame p { margin-top:7%; padding-top:6%; }
+  .kitchen-frame .reading-copy { line-height:1.26; }
+  .left-roll { left:3.2%; }
+  .right-roll { width:20.5%; left:77.8%; }
+  .meal-intro p { margin-top:1.5vw; }
+  .sabbath-table { min-height:100%; }
+  .table-base { height:100%; object-fit:cover; }
+  .meal-item p { padding-bottom:1.4vw; }
+  .meal-choices { width:52%; }
+  .order-meal { width:40%; }
+}
+@media (max-width:760px) {
+  .kitchen { padding:23vw 0 25vw; }
+  .kitchen-frame { width:87%; padding:18% 10% 12%; }
+  .kitchen-chefs { top:6.45vw; left:9.9%; width:39.35%; }
+  .left-roll { left:-1.6%; }
+  .right-roll { top:auto; bottom:4.5vw; width:34%; left:70%; }
+  .meal-intro p { margin:4.5vw 0; }
+  .sabbath-table { min-height:0; }
+  .table-base { height:auto; }
+  .meal-item p { padding-bottom:3vw; }
+  .meal-choices { width:54%; }
+  .order-meal { width:43%; }
+}

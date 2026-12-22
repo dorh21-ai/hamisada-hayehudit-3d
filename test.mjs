@@ -55,3 +55,22 @@ test('Every GLB contains geometry, indices and embedded textures', async () => {
     assert.ok((model.images || []).every(i => i.bufferView !== undefined || i.uri?.startsWith('data:')), name)
   }
 })
+
+test('Home sections, anchors and accessible controls have valid targets', async () => {
+  const html = await readFile('dist/index.html','utf8')
+  const ids = [...html.matchAll(/\bid="([^"]+)"/g)].map(m => m[1])
+  assert.equal(new Set(ids).size,ids.length,'duplicate DOM ids')
+  for (const id of ['top','about','shabbat','shabbat-order','weekday','delivery','events','contact']) {
+    assert.ok(ids.includes(id), 'missing ' + id)
+  }
+  for (const [,id] of html.matchAll(/(?:href="#|aria-controls="|aria-labelledby=")([^"]+)"/g)) {
+    for (const ref of id.split(/\s+/)) assert.ok(ids.includes(ref), 'missing target ' + ref)
+  }
+  assert.doesNotMatch(html, /<!-- page-sections -->|www\.figma\.com\/api\/mcp/)
+  const css = await readFile('dist/' + html.match(/href="\.\/(menu-[a-f\d]+\.css)"/)[1], 'utf8')
+  for (const [,file] of (html + css).matchAll(/\.\/assets\/page\/([\w.-]+)/g)) {
+    const bytes = await readFile('dist/assets/page/' + file)
+    if (file.endsWith('.webp')) assert.equal(bytes.toString('ascii',8,12),'WEBP',file)
+    if (file.endsWith('.svg')) assert.match(bytes.toString(),/<\/svg>/,file)
+  }
+})
