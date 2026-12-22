@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {animateBroth} from './broth.js';
 import {loadGarnishes} from './garnish.js';
 import {createMotion,drift} from './scatter.js';
 
@@ -63,11 +64,22 @@ function castShadow(){
 // vertical axis. View-space expansion keeps their edges soft as the dish turns.
 function steam(pivot){
   const time={value:0},wind={value:0};
-  const geometry=new THREE.PlaneGeometry(1,1,1,38);
-  for(const [i,x,z] of [[0,-.128,.029],[1,.044,.088],[2,.11,-.097]]){
+  // Smooth drifting eddies, shared across all three plumes.
+  const noise=new Uint8Array(64*64);
+  let seed=812;
+  for(let i=0;i<noise.length;i++){
+    seed=(Math.imul(seed,1664525)+1013904223)>>>0;
+    noise[i]=seed>>>24;
+  }
+  const air=new THREE.DataTexture(noise,64,64,THREE.RedFormat);
+  air.wrapS=air.wrapT=THREE.RepeatWrapping;
+  air.minFilter=air.magFilter=THREE.LinearFilter;
+  air.needsUpdate=true;
+  const geometry=new THREE.PlaneGeometry(1,1,1,44);
+  for(const [i,x,z] of [[0,-.132,.041],[1,.014,.145],[2,.107,-.055]]){
     const material=new THREE.ShaderMaterial({
       transparent:true,depthWrite:false,
-      uniforms:{time,wind,seed:{value:i*4.16}},
+      uniforms:{time,wind,air:{value:air},seed:{value:i*4.16}},
       vertexShader:`
         uniform float seed,time,wind;
         varying vec2 st;
@@ -76,19 +88,27 @@ function steam(pivot){
           st=uv;
           float h=uv.y;
           float phase=seed-time*1.24+h*5.8;
-          vec4 p=modelViewMatrix*vec4(0.,h*(.29+.036*cos(seed)),0.,1.);
-          float drift=h*(.069*sin(phase)+.024*cos(phase*1.63)+wind*.072);
-          p.x+=length(modelViewMatrix[0].xyz)*(drift+position.x*(.088+.156*h));
-          density=.078+.039*sin(phase*.83)+.018*cos(phase*1.75);
+          vec4 p=modelViewMatrix*vec4(0.,h*(.322+.055*cos(seed)),0.,1.);
+          float drift=h*(.052*sin(phase)+.021*cos(phase*1.63)+wind*.078);
+          p.x+=length(modelViewMatrix[0].xyz)*(drift+position.x*(.109+.167*h));
+          density=(.122+.053*sin(phase*.83)+.027*cos(phase*1.75))*smoothstep(.15,.68,abs(normalize(modelViewMatrix[1].xyz).y));
           gl_Position=projectionMatrix*p;
         }`,
       fragmentShader:`
         varying vec2 st;
         varying float density;
+        uniform sampler2D air;
+        uniform float seed,time;
         void main(){
-          float d=abs(st.x-.5)*2.;
-          float opacity=exp(-5.6*d*d)*smoothstep(0.,.23,st.y)*(1.-smoothstep(.2,1.,st.y));
-          gl_FragColor=vec4(1.,.95,.86,opacity*density);
+          vec2 flow=vec2(st.x*.041,st.y*.10-time*.032)+seed;
+          float curl=texture2D(air,flow).r-.5;
+          float fine=texture2D(air,flow*2.74+vec2(curl*.016,.021*time)).r-.5;
+          float x=2.*st.x-1.;
+          float core=x+.53*curl+.14*fine;
+          float veil=.52*exp(-6.3*core*core)+.48*exp(-24.*core*core);
+          float opacity=veil*smoothstep(.01,.18,st.y)*(1.-smoothstep(.27,1.,st.y));
+          opacity*=(1.-smoothstep(.77,.99,abs(x)))*(.95+.76*fine+.38*curl);
+          gl_FragColor=vec4(1.,.965,.93,opacity*density);
         }`
     });
     const mist=new THREE.Mesh(geometry,material);
@@ -121,22 +141,34 @@ export async function loadPlate(item,loader,environment){
   const pivot=dish.children[0];
   const elevation=pivot.rotation.x;
   const flags=[];
-  const matzo=dish.getObjectByName('Knedel');
-  const floatY=matzo?.position.y;
-  const broth=dish.getObjectByName('Golden_chicken_broth')?.material;
-  if(broth)broth.roughness=.27;
-  const droplets=broth?.normalMap;
+  const liquid=isSoup?animateBroth(pivot):null;
   dish.traverse(m=>{
     if(!m.isMesh)return;
     m.material.toneMapped=false;
     if(m.material.map)m.material.map.anisotropy=4;
+    if(isSoup && m.name==='Porcelain_bowl'){
+      m.material.color.setRGB(.953,.954,.968);
+      m.material.roughness=.39;
+    }
     if(/^Flag_/.test(m.name)){
       m.material.emissiveMap=m.material.map;
       m.material.emissive.setRGB(.21,.195,.19);
+      if(isSoup)m.material.emissive.multiplyScalar(1.47);
       flags.push(cloth(m));
     }
   });
   const vapor=isSoup?steam(pivot):null;
+  // Endpoints of the printed strip in the bowl's local coordinates.
+  const printStart=new THREE.Vector3(), printEnd=new THREE.Vector3();
+  function trackPrint(){
+    pivot.updateWorldMatrix(true,false);
+    for(const p of [printStart,printEnd]){
+      if(p===printStart)p.set(51,412,-104);
+      else p.set(268,351,-87);
+      p.divideScalar(1168).applyMatrix4(pivot.matrixWorld);
+      p.set(W*.5+p.x*factor,H*.5-p.y*factor,p.z);
+    }
+  }
   const shadow=castShadow();
   const contact=shadow.clone();
   contact.material=shadow.material.clone();
@@ -151,7 +183,7 @@ export async function loadPlate(item,loader,environment){
     t=spin=coast=yaw=pry=0;
     for(const a of extras){
       a.motion=createMotion();
-      a.avoidX=a.avoidY=0;
+      a.avoidX=a.avoidY=a.printLift=0;
     }
   }
   let margins=[];
@@ -189,7 +221,7 @@ export async function loadPlate(item,loader,environment){
       a.motion=createMotion();
       a.size=Math.max(a.width,a.height)*factor*.48;
       a.radius=a.size+clamp(W*.082,50,155);
-      a.avoidX=a.avoidY=0;
+      a.avoidX=a.avoidY=a.printLift=0;
     }
   }
   function contains(x,y,touch=false){
@@ -233,8 +265,7 @@ export async function loadPlate(item,loader,environment){
     kicker.position.set(2.7*sin(t*.47+1.53)+x*1.3,5,-1.6+.52*cos(t*.48)-y);
     scene.environmentRotation.y=.19*sin(.42*t)+.22*x;
     vapor?.(t,x);
-    if (matzo) matzo.position.y=floatY+.0017*sin(1.34*t);
-    if (droplets) droplets.offset.set(.0013*sin(.72*t),.001*cos(.91*t));
+    liquid?.(t,dt,x,drag?(drag.dx-yaw)*14:coast);
     const bob=sin(t*1.05)*6;
     dish.position.set((centerX-W/2)/factor,(H/2-centerY)/factor+bob,0);
     dish.scale.setScalar(item.width*zoom*(1-scroll*.105));
@@ -243,6 +274,7 @@ export async function loadPlate(item,loader,environment){
     const pitch=elevation+pry+.031*sin(t*.83)-y*.074;
     pivot.rotation.set(pitch,yaw+spin+x*.075,0,'XYZ');
     dish.rotation.z=.021*sin(t*.67)+x*.024;
+    if(isSoup)trackPrint();
     shadow.scale.set(898*zoom,(isSoup?390:429)*zoom*clamp(sin(pitch)/.615,.69,1.38),1);
     shadow.position.set(dish.position.x-7,dish.position.y-(isSoup?134:139)*zoom,-640);
     shadow.material.opacity=(.76-bob*.009)*(1-scroll);
@@ -294,6 +326,18 @@ export async function loadPlate(item,loader,environment){
         else bottom=Math.min(bottom,H-(H-b.t+4)*cover);
       }
       let py=limit(a.sy+a.avoidY,top+pad,bottom-pad,H*.053);
+      // Give foreground ingredients room to pass above the flag. Follow
+      // its projection through a drag, keeping the header as a hard limit.
+      if(isSoup && a.homeY<centerY){
+        const edge=Math.max(Math.min(printStart.x,printEnd.x)-px,
+          px-Math.max(printStart.x,printEnd.x));
+        const overlap=1-smoothstep(edge,pad*.66,pad+diameter*.088);
+        const above=Math.min(printStart.y,printEnd.y)-diameter*.065-pad;
+        const near=1-smoothstep(py-above,pad*2+diameter*.15,pad*2+diameter*.25);
+        const lift=Math.max(0,py-above)*overlap*near*smoothstep(front,.16,.48);
+        a.printLift=damp(a.printLift,lift,drag?18:11,dt);
+        py-=Math.min(a.printLift,Math.max(0,py-top-pad));
+      }
       // On phones the orbit is as wide as the plate. Route a crossing
       // above or below the rim while it goes from in front to behind.
       const rx=abs(px-centerX)/(.46*diameter+pad);

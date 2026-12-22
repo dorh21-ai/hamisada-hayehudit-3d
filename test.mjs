@@ -98,6 +98,19 @@ test('Every GLB contains geometry, indices and embedded textures', async () => {
       assert.equal(model.nodes[top[0]].children.length,model.meshes.length)
     }
     assert.ok(model.meshes.every(m=>m.primitives.every(prim=>model.accessors[prim.attributes.POSITION].count>=3&&model.accessors[prim.indices]?.count>=3)),name)
+    if(name==='bowl-dish.glb'){
+      const finish=name=>{
+        const mesh=model.meshes.find(m=>m.name===name)
+        const piece=mesh.primitives[0]
+        assert.ok(piece.attributes.TEXCOORD_0!=null,name)
+        return model.materials[piece.material]
+      }
+      const stock=finish('Golden_chicken_broth')
+      assert.ok(stock.normalTexture && stock.pbrMetallicRoughness.baseColorTexture)
+      for(const part of ['Knedel','Parsley | floating sprigs','Porcelain_bowl','Spoon_brushed_silver']){
+        assert.ok(finish(part).pbrMetallicRoughness.metallicRoughnessTexture,part)
+      }
+    }
     if(name==='teriyaki-salmon.glb'){
       const fork=model.meshes.find(m=>m.name==='Fork_polished_silver')
       const p=model.accessors[fork.primitives[0].attributes.POSITION]
@@ -109,6 +122,29 @@ test('Every GLB contains geometry, indices and embedded textures', async () => {
     }
     assert.ok((model.images || []).every(i => i.bufferView !== undefined || i.uri?.startsWith('data:')), name)
   }
+})
+
+test('Soup motion follows the slider clock and settles after a turn', async () => {
+  const { animateBroth } = await import('./src/broth.js')
+  const { ShaderLib } = await import('three')
+  const ball={position:{y:.15}}, liquid={scale:{y:.28},material:{normalMap:{}}}
+  const parts={Knedel:ball,Golden_chicken_broth:liquid,Stoneware_saucer:{material:{}}}
+  const update=animateBroth({getObjectByName:n=>parts[n]})
+  const shader={...ShaderLib.standard,uniforms:{}}
+  liquid.material.onBeforeCompile(shader)
+  assert.match(shader.vertexShader,/transformed\.y \+= soupUnit/)
+  assert.match(shader.fragmentShader,/refract\(-soupEye/)
+  assert.match(shader.fragmentShader,/normal = normalize\(tbn \* waterN\)/)
+  const {soupTime,soupSway}=shader.uniforms
+  update(1,.25,.2,7)
+  const moving=soupSway.value,y=ball.position.y
+  assert.ok(moving>.1 && y>.15)
+  update(1,0,.2,0)
+  assert.equal(soupTime.value,1)
+  assert.equal(soupSway.value,moving)
+  assert.equal(ball.position.y,y)
+  update(3,2,0,0)
+  assert.ok(soupSway.value<moving && ball.position.y<.15)
 })
 
 test('Home sections, anchors and accessible controls have valid targets', async () => {
