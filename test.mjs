@@ -33,7 +33,7 @@ test('The slider and its poster images work without a scroll journey', async () 
 
 test('Every GLB contains geometry, indices and embedded textures', async () => {
   const names = (await readdir('dist/assets')).filter(n => n.endsWith('.glb'))
-  assert.deepEqual(names.sort(), ['bowl-dish.glb', 'citrus.glb', 'cucumber.glb', 'cutlet.glb', 'garnish-salmon.glb', 'garnish-soup.glb', 'potato-half.glb', 'potato-wedge.glb', 'teriyaki-salmon.glb', 'tomato.glb'])
+  assert.deepEqual(names.sort(), ['bowl-dish.glb', 'citrus.glb', 'cucumber.glb', 'cutlet.glb', 'delivery-box.glb', 'garnish-salmon.glb', 'garnish-soup.glb', 'potato-half.glb', 'potato-wedge.glb', 'teriyaki-salmon.glb', 'tomato.glb'])
   for (const name of names) {
     const bytes = await readFile('dist/assets/' + name)
     assert.equal(bytes.subarray(0, 4).toString(), 'glTF', name)
@@ -41,6 +41,15 @@ test('Every GLB contains geometry, indices and embedded textures', async () => {
     assert.equal(bytes.readUInt32LE(8), bytes.length, name)
     const model = JSON.parse(bytes.subarray(20, 20 + bytes.readUInt32LE(12)))
     assert.ok(model.meshes.length > 0, name)
+    if(name==='delivery-box.glb'){
+      const nodes=new Set(model.nodes.filter(n=>n.mesh!=null).map(n=>n.name))
+      for(const part of ['Printed_lid','Die_cut_front','Printed_belly_band','Back_panel','Bottom_panel',
+        'Left_side_wall','Right_side_wall','Corrugated_edges','Base_slots','Kosher_seal','Chefs_sticker','Service_stamp']){
+        assert.ok(nodes.has(part),part)
+      }
+      assert.equal(model.scenes[model.scene??0].nodes.length,1)
+      assert.ok(model.images.length>=7)
+    }
     if(name.startsWith('garnish-')){
       const roots=model.scenes[model.scene??0].nodes.map(i=>model.nodes[i])
       // Number 3 in the soup illustration is the dumpling in the bowl itself.
@@ -51,7 +60,7 @@ test('Every GLB contains geometry, indices and embedded textures', async () => {
         assert.ok(['width','height','x','y'].every(k=>Number.isFinite(n.extras[k])),n.name)
       }
     }
-    if(name==='teriyaki-salmon.glb'||name==='bowl-dish.glb'||name.startsWith('garnish-')){
+    if(name==='teriyaki-salmon.glb'||name==='bowl-dish.glb'||name==='delivery-box.glb'||name.startsWith('garnish-')){
       assert.ok(!model.extensionsUsed.includes('KHR_materials_unlit'),name)
       assert.ok(model.meshes.every(m=>m.primitives.every(p=>p.attributes.NORMAL!=null)),name)
       assert.ok(model.materials.some(m=>m.normalTexture),name)
@@ -68,6 +77,15 @@ test('Every GLB contains geometry, indices and embedded textures', async () => {
       assert.equal(model.nodes[top[0]].children.length,model.meshes.length)
     }
     assert.ok(model.meshes.every(m=>m.primitives.every(prim=>model.accessors[prim.attributes.POSITION].count>=3&&model.accessors[prim.indices]?.count>=3)),name)
+    if(name==='teriyaki-salmon.glb'){
+      const fork=model.meshes.find(m=>m.name==='Fork_polished_silver')
+      const p=model.accessors[fork.primitives[0].attributes.POSITION]
+      const node=model.nodes.find(n=>n.name===fork.name)
+      // The forged piece lies close to the plate. Retain a shallow profile.
+      const height=(p.max[1]-p.min[1])*(node.scale?.[1]??1)
+      const length=(p.max[0]-p.min[0])*(node.scale?.[0]??1)
+      assert.ok(height>0&&height/length<.04)
+    }
     assert.ok((model.images || []).every(i => i.bufferView !== undefined || i.uri?.startsWith('data:')), name)
   }
 })
