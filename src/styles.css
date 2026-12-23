@@ -268,7 +268,7 @@ img { display: block; max-width: 100%; }
   .motion-toggle { bottom:calc(12px + env(safe-area-inset-bottom)); left:2.5%; }
 }
 @media (min-width:601px) and (max-width:900px) and (orientation:portrait) {
-  .hero-art .headline { top:12%; }
+  .hero-art .headline { top:18%; }
   .hero-art .headline[data-title="1"] { width:57%; left:21.5%; }
   .hero-art .headline[data-title="2"] { width:52%; left:24%; }
   .stamp { width:15%; top:9%; }
@@ -285,7 +285,7 @@ img { display: block; max-width: 100%; }
   .button-light + .button-light { display:none; }
   .header nav .weekday-link { display:flex; }
   .stamp { width:min(20%,11cqh); top:max(61px,9%); }
-  .hero-art .headline { top:4%; }
+  .hero-art .headline { top:18%; }
   .hero-art .headline[data-title="0"] { width:56%; left:22%; }
   .hero-art .headline[data-title="1"] { width:54%; left:23%; }
   .hero-art .headline[data-title="2"] { width:50%; left:25%; }
@@ -302,12 +302,6 @@ img { display: block; max-width: 100%; }
   .header { gap:2px; font-size:11.6px; }
   .logo { width:34vw; }
   .courses { font-size:4vw; }
-}
-@media (max-width:600px) and (min-aspect-ratio:3/5) {
-  .hero-art .headline { top:10%; }
-}
-@media (max-width:600px) and (max-aspect-ratio:1/2) {
-  .hero-art .headline { top:0; }
 }
 @media (orientation:landscape) and (max-height:580px) {
   .hero { min-height:330px; --stage-top:0px; --stage-bottom:0px; --art-width:min(197cqh,135cqw); }

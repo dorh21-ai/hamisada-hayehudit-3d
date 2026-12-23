@@ -85,10 +85,14 @@ function shadeFood(food){
   }
   for(const {mesh,shade} of meshes){
     const src=mesh.geometry.attributes.color;
+    // The cutlet's vertex colour includes baked grey shading. Lift only
+    // its darkest creases, retaining the pigment on crumbs and sesame.
+    const baked=/chicken[_ ]schnitzel/i.test(mesh.name) && src;
     const color=new THREE.BufferAttribute(new Float32Array(shade.length*3),3);
     for(let i=0;i<shade.length;i++){
-      const ao=1-.79*shade[i];
-      color.setXYZ(i,(src?.getX(i)??1)*ao,(src?.getY(i)??1)*ao,(src?.getZ(i)??1)*ao);
+      const ao=1-.30*shade[i];
+      const lift=baked ? .28*(1-src.getX(i))**2:0;
+      color.setXYZ(i,((src?.getX(i)??1)+lift)*ao,((src?.getY(i)??1)+lift)*ao,((src?.getZ(i)??1)+lift)*ao);
     }
     // Keep the source UVs, indices and textures for each portion.
     const geometry=new THREE.BufferGeometry();

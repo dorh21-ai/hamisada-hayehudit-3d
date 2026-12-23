@@ -5,6 +5,7 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { createMotion, createCursor, aim, follow, drift } from './scatter.js';
 
+import { anchor, confine, pivotRadius, sway, titleBox } from './composition.js';
 import { arrange } from './plating.js';
 import { condensation,flagMotion,details,finishChicken } from './details.js';
 import { menuItems,courseNav } from './courses.js';
@@ -64,34 +65,33 @@ reduceMotion.addEventListener('change', (event) => {
   syncMotionButton();
 });
 
-// Each coordinate is measured in the source Figma hero (1920 × 905).
-// The separate mobile composition keeps the dish large in portrait view.
+// Plate in artboard units, garnish anchors relative to the white headline.
 const ingredients = [
-  {kind:'plate', name:'צלחת השניצל', x:938, y:474, width:730, z:0, pose:[0,0,0], spin:0.13, mobile:[.50,.50,.76]},
-  {kind:'carrot', name:'גזרון', x:385, y:335, width:160, z:.9, pose:[.18,-.23,-.85], spin:.48, mobile:[.13,.25,.23]},
-  {kind:'tomato', name:'פרוסת עגבנייה', x:660, y:240, width:108, z:-.65, pose:[-.81,.14,-.65], spin:.62, mobile:[.36,.12,.17]},
-  {kind:'lemon', name:'פלח לימון', x:595, y:381, width:188, z:.35, pose:[-.69,-.15,.40], spin:.43, mobile:[.24,.35,.26]},
-  {kind:'potato-wedge', name:'בטטה צלויה', x:1054, y:291, width:137, z:-.1, pose:[-.82,1.27,.66], spin:.44, mobile:[.73,.18,.21]},
-  {kind:'cucumber', name:'פרוסת מלפפון', x:1346, y:294, width:110, z:.10, pose:[-.68,-.75,-.1], spin:.6, mobile:[.86,.32,.18]},
-  {kind:'pea', name:'אפונה', x:1480, y:351, width:37, z:1.0, pose:[.2,.1,0], spin:.4, mobile:[.92,.17,.055]},
-  {kind:'pea', name:'אפונה', x:357, y:499, width:35, z:.15, pose:[.1,.2,0], spin:.37, mobile:[.06,.48,.054]},
-  {kind:'potato-wedge', name:'בטטה צלויה', x:544, y:552, width:139, z:1.2, pose:[-.91,-1.05,-.58], spin:.5, mobile:[.13,.68,.20]},
-  {kind:'cucumber', name:'פרוסת מלפפון', x:382, y:594, width:102, z:.5, pose:[.5,.3,2.3], spin:-.51, mobile:[.12,.83,.18]},
-  {kind:'carrot', name:'גזרון', x:486, y:684, width:149, z:1.3, pose:[.15,.4,-2.0], spin:-.39, mobile:[.32,.91,.22]},
-  {kind:'tomato', name:'פרוסת עגבנייה', x:1205, y:528, width:143, z:1.95, pose:[-1.05,.13,.52], spin:.49, mobile:[.81,.60,.22]},
-  {kind:'carrot', name:'גזרון', x:1372, y:473, width:145, z:.45, pose:[.1,-.25,-.80], spin:-.37, mobile:[.89,.45,.21]},
-  {kind:'lemon', name:'פלח לימון', x:1490, y:575, width:164, z:.2, pose:[.34,.3,2.48], spin:-.4, mobile:[.86,.72,.22]},
-  {kind:'potato-half', name:'פרוסת בטטה צלויה', x:1356, y:687, width:143, z:1.35, pose:[-.65,.51,.47], spin:.52, mobile:[.69,.87,.23]},
-  {kind:'pea', name:'אפונה', x:1511, y:588, width:30, z:1.0, pose:[.15,.1,.4], spin:.45, mobile:[.92,.81,.051]},
-  {kind:'pea', name:'אפונה', x:1450, y:592, width:18, z:.8, pose:[0,.25,0], spin:.4, mobile:[.81,.79,.034]},
-  {kind:'pea', name:'אפונה', x:1461, y:658, width:24, z:.55, pose:[.1,.1,0], spin:.35, mobile:[.49,.92,.04]},
+  {kind:'plate', name:'צלחת השניצל', x:938, y:454, width:730},
+  {kind:'carrot', name:'גזרון', u:.067, v:.317, width:160, pose:[.18,-.23,-.85], spin:.48},
+  {kind:'tomato', name:'פרוסת עגבנייה', u:.271, v:.142, width:108, pose:[-.81,.14,-.65], spin:.62},
+  {kind:'lemon', name:'פלח לימון', u:.213, v:.48, width:188, pose:[-.69,-.15,.40], spin:.43},
+  {kind:'potato-wedge', name:'בטטה צלויה', u:.607, v:.19, width:137, pose:[-.82,1.27,.66], spin:.44},
+  {kind:'cucumber', name:'פרוסת מלפפון', u:.83, v:.19, width:110, pose:[-.68,-.75,-.1], spin:.6},
+  {kind:'pea', name:'אפונה', u:.96, v:.13, width:37, pose:[.2,.1,0], spin:.4},
+  {kind:'pea', name:'אפונה', u:.113, v:.572, width:35, pose:[.1,.2,0], spin:.37},
+  {kind:'potato-wedge', name:'בטטה צלויה', u:.185, v:.84, width:139, pose:[-.91,-1.05,-.58], spin:.5},
+  {kind:'cucumber', name:'פרוסת מלפפון', u:.084, v:.825, width:102, pose:[.5,.3,2.3], spin:-.51},
+  {kind:'carrot', name:'גזרון', u:.163, v:.15, width:115, pose:[.15,.4,-2.0], spin:-.39},
+  {kind:'tomato', name:'פרוסת עגבנייה', u:.742, v:.339, width:143, pose:[-1.05,.13,.52], spin:.49},
+  {kind:'carrot', name:'גזרון', u:.905, v:.47, width:145, pose:[.1,-.25,-.80], spin:-.37},
+  {kind:'lemon', name:'פלח לימון', u:.919, v:.805, width:164, pose:[.34,.3,2.48], spin:-.4},
+  {kind:'potato-half', name:'פרוסת בטטה צלויה', u:.792, v:.76, width:143, pose:[-.65,.51,.47], spin:.52},
+  {kind:'pea', name:'אפונה', u:.976, v:.563, width:30, pose:[.15,.1,.4], spin:.45},
+  {kind:'pea', name:'אפונה', u:.687, v:.1, width:18, pose:[0,.25,0], spin:.4},
+  {kind:'pea', name:'אפונה', u:.04, v:.54, width:24, pose:[.1,.1,0], spin:.35},
 ];
 
 const assetKinds = ['cutlet','cucumber','tomato','citrus','potato-wedge','potato-half'];
 // Align the actual textured surface toward the initial camera. The generated
 // meshes have distinct authored axes, measured from their geometry and UVs.
 const authoredOrientation = {
-  plate:[.552,0,0],
+  plate:[.508,0,0],
   cucumber:[-.21,-.31,.04],
   tomato:[-.26,.28,-.04],
   lemon:[1.26,0,0],
@@ -104,10 +104,10 @@ const gltfLoader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 const cache = new Map();
 const particles = [];
 const clock = new THREE.Clock();
-let renderer, scene, camera, world, shadow;
+let renderer, scene, camera, world;
 let visible = true, loaded = false, elapsed = 0, scrollAmount = 0, scrollTarget = 0;
-let stageRect = null, isMobile = false;
-let compositionBlend=1,platePixels=0,forceFrame=true;
+let stageRect = null, garnishBox;
+let platePixels=0,forceFrame=true;
 let widthWorld = 19.2, heightWorld = 9.05;
 let pointer = new THREE.Vector2(), pointerTarget = new THREE.Vector2();
 let hovering = null, dragging = null, lastDrag = null;
@@ -242,8 +242,8 @@ function plateGlaze(food){
     glaze.addColorStop(.88,'#eee2d9');glaze.addColorStop(.957,'#e9dbd0');
     glaze.addColorStop(.98,'#fffcf9');glaze.addColorStop(1,'#ebd9cb');
     g.fillStyle=glaze;g.fillRect(0,0,size,size);
-    g.globalAlpha=.42;g.filter='blur(12px)';g.drawImage(silhouette,6,-3);
-    g.globalAlpha=.56;g.filter='blur(4px)';g.drawImage(silhouette,1,-1);
+    g.globalAlpha=.12;g.filter='blur(12px)';g.drawImage(silhouette,6,-3);
+    g.globalAlpha=.21;g.filter='blur(4px)';g.drawImage(silhouette,1,-1);
   });
 }
 
@@ -391,20 +391,6 @@ async function loadModel(kind) {
   return model;
 }
 
-function makeShadow() {
-  const shadowMap=textureFromCanvas(256,(ctx,size)=>{
-    const fog=ctx.createRadialGradient(size/2,size/2,0,size/2,size/2,size/2);
-    fog.addColorStop(0,'rgba(60,16,9,.48)');
-    fog.addColorStop(.37,'rgba(60,16,9,.32)');
-    fog.addColorStop(1,'rgba(60,16,9,0)');
-    ctx.fillStyle=fog;ctx.fillRect(0,0,size,size);
-  });
-  const mesh=new THREE.Mesh(new THREE.PlaneGeometry(1,1),new THREE.MeshBasicMaterial({map:shadowMap,transparent:true,depthWrite:false}));
-  mesh.renderOrder=-1;
-  scene.add(mesh);
-  return mesh;
-}
-
 function setupScene() {
   renderer=new THREE.WebGLRenderer({canvas,alpha:true,antialias:true,powerPreference:'high-performance'});
   idealRatio=Math.min(Math.max(window.devicePixelRatio||1,1.24),innerWidth<=600?1.65:1.85);
@@ -436,12 +422,12 @@ function setupScene() {
   world=new THREE.Group();
   world.name='Jewish Restaurant | Floating food';
   scene.add(world);
-  shadow=makeShadow();
 }
 
 function setupIngredients() {
   cache.set('carrot',normalize(createCarrot()));
   cache.set('pea',normalize(createPea()));
+  const radii=new Map();
   ingredients.forEach((spec,index)=>{
     const source=cache.get(spec.kind);
     if(!source)throw new Error('Missing model '+spec.kind);
@@ -450,22 +436,11 @@ function setupIngredients() {
     const object=source.clone(true);
     object.rotation.set(...authoredOrientation[spec.kind]);
     group.add(object);
+    if(index&&!radii.has(spec.kind))radii.set(spec.kind,pivotRadius(group));
     world.add(group);
-    particles.push({spec,group,object,base:new THREE.Vector3(),baseScale:1,phase:index*1.71,twist:0,targetTwist:0,kick:0,dragX:0,dragY:0,targetDragX:0,targetDragY:0,
+    particles.push({spec,group,object,bound:radii.get(spec.kind),base:new THREE.Vector3(),baseScale:1,phase:index*1.71,twist:0,targetTwist:0,dragX:0,dragY:0,targetDragX:0,targetDragY:0,
       index,motion:createMotion(),screenX:0,screenY:0,radius:0});
   });
-}
-
-function pixelPosition(x,y,z){
-  const factor=(camera.position.z-z)/camera.position.z;
-  return new THREE.Vector3((x-.5)*widthWorld*factor,(.5-y)*heightWorld*factor,z);
-}
-
-function sizeRatio(s,desktop=1){
-  if(s.kind==='plate')return 1;
-  const size={pea:1,lemon:1.07,carrot:1.16,tomato:1.105,cucumber:1.13,
-    'potato-half':1.04,'potato-wedge':.95}[s.kind];
-  return s.width/730*size*THREE.MathUtils.lerp(.86,1,desktop);
 }
 
 function layout() {
@@ -473,62 +448,41 @@ function layout() {
   stageRect=stage.getBoundingClientRect();
   if(stageRect.width===0||stageRect.height===0)return;
   const area=art.getBoundingClientRect();
-  const obstacles=Array.from(hero.querySelectorAll('.header,.stamp,.description,.tagline,.kosher,.courses'),
-    el=>el.getBoundingClientRect());
-  for(const plate of plates)plate?.resize?.(stageRect,area,obstacles);
-  isMobile=stageRect.width<=600;
+  for(const plate of plates)plate?.resize?.(stageRect,area);
   const aspect=stageRect.width/stageRect.height;
   forceFrame=true;
-  compositionBlend=THREE.MathUtils.smoothstep(stageRect.width,500,1030);
+  const compositionBlend=THREE.MathUtils.smoothstep(stageRect.width,500,1030);
   widthWorld=THREE.MathUtils.lerp(9.8,19.2,compositionBlend);
   heightWorld=widthWorld/aspect;
   camera.aspect=aspect;
   camera.fov=THREE.MathUtils.radToDeg(2*Math.atan(heightWorld/2/camera.position.z));
   camera.updateProjectionMatrix();
   renderer.setSize(stageRect.width,stageRect.height,false);
+  if(!particles.length)return;
+  garnishBox=titleBox(0,stageRect,area);
   const w=stageRect.width,h=stageRect.height;
-  // Cap the dish against available height as well as width, especially in
-  // landscape. Mid-sized screens use the full stage instead of a phone crop.
-  const compact=compositionBlend;
-  const tablet=THREE.MathUtils.smoothstep(w,505,925);
-  const wide=THREE.MathUtils.smoothstep(aspect,1,1.75);
-  const plateWidth=THREE.MathUtils.lerp(.777,THREE.MathUtils.lerp(.528,.388,wide),tablet);
-  platePixels=Math.min(w*plateWidth,h*THREE.MathUtils.lerp(.675,.797,compact));
+  const factor=area.width/1920,phone=1-THREE.MathUtils.smoothstep(w,500,880);
+  // For the perspective camera the boundary rays are oblique. Inflate
+  // the sphere's screen radius by the secant of the largest ray angle.
+  const margin=Math.hypot(1,Math.max(widthWorld,heightWorld)/(2*camera.position.z));
+  const plate=particles[0],spec=plate.spec;
+  platePixels=spec.width*factor*(1+.135*phone);
+  plate.baseScale=platePixels*widthWorld/w;
+  plate.radius=platePixels*.5;
+  plate.base.set((area.left-stageRect.left+area.width/2-w/2+(spec.x-960)*(1-phone)*factor)*widthWorld/w,
+    (h/2-area.top+stageRect.top-area.height/2-(spec.y-453)*factor)*heightWorld/h,0);
   cursor.active=false;cursor.presence=0;
   for(const item of particles){
+    if(!item.index)continue;
     const s=item.spec;
-    const isPlate=s.kind==='plate';
-    const x=isPlate?THREE.MathUtils.lerp(.50,.488,compact):THREE.MathUtils.lerp(.5+(s.mobile[0]-.5)*.967,s.x/1920,compact);
-    const y=isPlate?THREE.MathUtils.lerp(.485,.512,compact):THREE.MathUtils.lerp(.05+s.mobile[1]*.90,s.y/905,compact);
-    const ratio=sizeRatio(s,compact);
-    const width=platePixels*ratio/w*widthWorld;
-    const depth=isMobile?s.z*.45:s.z;
-    item.base.copy(pixelPosition(x,y,depth));
-    item.baseScale=width*(camera.position.z-depth)/camera.position.z;
-    item.radius=platePixels*ratio*.5;
-    item.extraSize??=1;
-    item.massResponse??=weight[s.kind]||1;
+    [item.homeX,item.homeY]=anchor(garnishBox,s.u,s.v);
+    item.radius=s.width*factor*(.449-.028*phone);
+    item.padding=item.radius*2*item.bound*margin+1;
+    item.massResponse=weight[s.kind]||1;
     item.motion=createMotion();
-    // Set each ellipse through the original composition, opening into
-    // counter-rotating flights above, behind and in front of the plate.
-    const i=item.index,r=w*(.307+.082*(.5+.5*Math.sin(i*4.23)));
-    item.pathRadius=Math.max(r,Math.abs(x-.5)*w*1.012);
-    const theta=Math.asin((x-.5)*w/item.pathRadius);
-    const near=[1,3,5,7,8,9,11,14,15,16].includes(i);
-    item.pathAngle=near?theta:Math.PI-theta;
-    item.rate=(.138+.077*(.5+.5*Math.sin(i*1.35)))*(s.kind==='pea'?1.22:1)*([3,6,8,9,14,16].includes(i)?-1:1);
-    item.homeY=y*h;
-    item.flowRadius=item.radius*.75+clamp(Math.min(w,h)*.151,56,178);
-    item.depthRange=THREE.MathUtils.lerp(3.35,5.3,compact)*(.91+.09*Math.sin(i*1.86));
-    item.waveHeight=Math.min(h*.057,w*.09);
-    item.relaxX=0;item.relaxY=0;
+    item.flowRadius=item.radius*.86+clamp(platePixels*.16,38,120);
+    item.relaxX=item.relaxY=0;
     item.drawnX=item.drawnY=null;
-  }
-  const plate=particles[0];
-  if(plate){
-    const gap=plate.baseScale*.486;
-    shadow.position.set(plate.base.x,plate.base.y-gap,-.2);
-    shadow.scale.set(plate.baseScale*.92,plate.baseScale*.118,1);
   }
 }
 
@@ -548,7 +502,7 @@ function nearestIngredient(clientX,clientY) {
   let best=null,bestScore=Infinity;
   for(const item of particles){
     const px=stageRect.left+item.screenX,py=stageRect.top+item.screenY;
-    const radius=Math.max(16,item.radius*item.extraSize);
+    const radius=Math.max(16,item.radius);
     const distance=Math.hypot(clientX-px,clientY-py)/radius;
     const score=distance+(item.spec.kind==='plate'?.65:0);
     if(distance<1&&score<bestScore){
@@ -604,7 +558,6 @@ function onPointerDown(event) {
   dragging=nearestIngredient(event.clientX,event.clientY);
   if(!dragging)return;
   lastDrag=new THREE.Vector2(event.clientX,event.clientY);
-  dragging.kick=.035;
   canvas.setPointerCapture(event.pointerId);
   canvas.style.cursor='grabbing';
 }
@@ -655,7 +608,7 @@ function advanceFlow(dt){
   for(let j=0;j<steps;j++){
     follow(cursor,h);
     for(const item of particles){
-      if(item.index===0||item===dragging||item.omitted)continue;
+      if(item.index===0||item===dragging)continue;
       const m=item.motion;
       const bx=item.screenX-item.drawnX,by=item.screenY-item.drawnY;
       drift(m,cursor,bx,by,item.flowRadius,h,item.phase,item.massResponse);
@@ -663,37 +616,23 @@ function advanceFlow(dt){
   }
 }
 
-// Use screen coordinates for the paths. Depth controls the physical size
-// of each piece without stretching its orbit on tall screens.
+// Compose in screen space and compensate for perspective as each piece lifts.
 function positionFlights(t,dt,w,h){
   const fade=THREE.MathUtils.smoothstep(t,.30,2.75);
-  const cx=particles[0].base.x*w/widthWorld;
-  const cy=-particles[0].base.y*h/heightWorld+platePixels*.09;
+  const box=garnishBox;
   for(let i=1;i<particles.length;i++){
     const item=particles[i],m=item.motion,p=item.phase;
-    const theta=item.pathAngle+t*item.rate;
-    const arc=Math.cos(theta),start=Math.cos(item.pathAngle);
-    const sway=.70*Math.sin(t*.76+p)+.50*(arc-start)+.53*Math.sin(t*.44+p*2.15);
-    const z=arc*item.depthRange+scrollAmount*.44+m.lift*1.32;
-    item.sx=Math.sin(theta)*item.pathRadius*(1+scrollAmount*.20)+m.x;
-    item.sy=item.homeY-h*.5+item.waveHeight*sway*fade+m.y+scrollAmount*Math.sign(item.homeY-h*.48)*h*.13;
-    item.depth=z;
-    // Counteract perspective with the camera factor below. Over the entire
-    // orbit, including a pointer pass, the size gain stays within two percent.
-    item.visualScale=1+(.009*(1+arc)+.002*clamp(m.lift,0,1))*fade;
-    item.pushX=0;item.pushY=0;
-    // Bank the close passes over the rim, leaving the schnitzel visible.
-    const x=(item.sx-cx)/(.50*platePixels),y=(item.sy-cy)/(.292*platePixels);
-    const influence=fade*THREE.MathUtils.smoothstep(z,-.4,2.6)*Math.max(0,1-x*x-.75*y*y);
-    const side=Math.sign(item.homeY-h*.59)||1;
-    item.sy+=side*platePixels*.207*influence;
-    item.sx+=x*platePixels*.044*influence;
+    item.sx=item.homeX+sway(t,p,platePixels)*fade+m.x;
+    item.sy=item.homeY+sway(t,p+1.6,platePixels)*fade+m.y;
+    const arc=Math.cos(t*.53+p);
+    item.depth=particles[0].baseScale*(.59+arc*.036+m.lift*.05);
+    item.visualScale=1+(.005*arc+.003*clamp(m.lift,0,1))*fade;
+    item.pushX=item.pushY=0;
   }
   for(let i=1;i<particles.length;i++)for(let j=i+1;j<particles.length;j++){
     const a=particles[i],b=particles[j];
-    if(a.omitted||b.omitted)continue;
     const x=a.sx-b.sx,y=a.sy-b.sy;
-    const d=Math.hypot(x,y),gap=(a.radius*a.extraSize*a.visualScale+b.radius*b.extraSize*b.visualScale)*1.09;
+    const d=Math.hypot(x,y),gap=(a.radius*a.visualScale+b.radius*b.visualScale)*1.09;
     if(d>=gap)continue;
     const f=(gap-d)*.52*fade/Math.sqrt(d*d+.035*gap*gap);
     const dy=(y+.18*gap*Math.sign(a.homeY-b.homeY))*f;
@@ -704,24 +643,15 @@ function positionFlights(t,dt,w,h){
     const a=particles[i];
     a.relaxX=damp(a.relaxX,a.pushX,7.5,dt);
     a.relaxY=damp(a.relaxY,a.pushY,7.5,dt);
-    const r=a.radius*a.visualScale*a.extraSize;
-    const wide=THREE.MathUtils.smoothstep(w,600,820);
-    const margin=THREE.MathUtils.smoothstep(Math.abs(a.sx)/w,.196,.32)*wide;
-    const kosher=THREE.MathUtils.smoothstep(a.sx/w,.267,.345)*wide;
-    const stamp=THREE.MathUtils.smoothstep(-a.sx/w,.30,.38)*wide;
-    const yMax=h*(.482-.174*margin)-r*.87-h*(1-wide)*.01-kosher*(.055*h+.052*w);
-    const yMin=h*(-.475+.142*wide)+r*.83+stamp*(.046*h+.078*w);
-    const limit=(x,max)=>x-7*Math.log1p(Math.exp((x-max)/7));
-    a.sy=-limit(-limit(a.sy+a.relaxY,yMax),-yMin);
-    a.sx+=a.relaxX;
+    const r=a.padding*a.visualScale;
+    a.sx=confine(a.sx+a.relaxX,box.left,box.right,r)-w/2;
+    a.sy=confine(a.sy+a.relaxY,box.top,box.bottom,r)-h/2;
   }
 }
 
 
 function drawSchnitzel(dt,offset){
   const enter=introductory?1-THREE.MathUtils.smoothstep(elapsed,0,1.45):0;
-  world.rotation.y=pointer.x*.052;
-  world.rotation.x=-pointer.y*.041;
   const w=stageRect.width,h=stageRect.height,px=widthWorld/w;
   const t=elapsed-1.88*(1-Math.exp(-elapsed/1.88));
   flagWave?.(elapsed,dt,cursor);
@@ -732,22 +662,18 @@ function drawSchnitzel(dt,offset){
     item.dragX=damp(item.dragX,item.targetDragX,7,dt);
     item.dragY=damp(item.dragY,item.targetDragY,7,dt);
     if(!item.index){
-      const bob=Math.sin(elapsed*1.03)*.013*item.baseScale;
-      const sweep=t*.209;
-      const yaw=sweep-.46*Math.sin(sweep)+pointer.x*.22-enter*.72;
-      item.group.position.set(item.base.x,item.base.y+bob-scrollAmount*.4-enter*.051*item.baseScale,scrollAmount*-.8);
-      item.group.rotation.set(item.dragX+.022*Math.sin(elapsed*.83)-pointer.y*.043,item.dragY,.027*Math.sin(elapsed*.64)+pointer.x*.034);
-      item.object.rotation.set(.552+.11*enter,yaw,0);
+      const bob=Math.sin(elapsed*1.03)*.005*item.baseScale;
+      item.group.position.set(item.base.x,item.base.y+bob-scrollAmount*.4,scrollAmount*-.8);
+      item.group.rotation.set(item.dragX+.005*Math.sin(elapsed*.83)-pointer.y*.016,0,pointer.x*.009);
+      item.object.rotation.set(authoredOrientation.plate[0],item.dragY+pointer.x*.032,0,'XYZ');
       item.object.scale.setScalar(1/1.01);
       item.group.scale.setScalar(item.baseScale*(1-scrollAmount*.105-enter*.019));
-      shadow.material.opacity=Math.max(0,.71-scrollAmount*.71-bob*.44);
       continue;
     }
     const z=item.depth;
     const factor=(24-z)/24;
     item.drawnX=m.x;item.drawnY=m.y;
-    const launch=1-enter*(.32+.14*Math.cos(p));
-    item.group.position.set(item.sx*px*factor*launch,-item.sy*px*factor*launch,z);
+    item.group.position.set(item.sx*px*factor,-item.sy*px*factor,z);
     const tumble=Math.sin(.59*t+p)*THREE.MathUtils.smoothstep(t,0,2);
     const bank=m.x/item.flowRadius,pitch=m.y/item.flowRadius;
     const phase=t*s.spin*.83;
@@ -755,8 +681,8 @@ function drawSchnitzel(dt,offset){
       ?phase-.16*Math.sin(2*phase)
       :s.kind==='lemon'?phase-.225*Math.sin(2*phase):t*s.spin*.9;
     item.group.rotation.set(s.pose[0]*.45+tumble*.31+item.dragX+pitch*.39,
-      s.pose[1]*.35+spinning+item.twist+item.dragY+m.spin+enter*1.3*Math.cos(p),
-      s.pose[2]+Math.sin(t*.45+p)*.52*THREE.MathUtils.smoothstep(t,0,2)-bank*.34+enter*.89);
+      s.pose[1]*.35+spinning+item.twist+item.dragY+m.spin,
+      s.pose[2]+Math.sin(t*.45+p)*.52*THREE.MathUtils.smoothstep(t,0,2)-bank*.34);
     item.group.scale.setScalar(item.radius*2*px*factor*item.visualScale*(1-scrollAmount*.16)*(1-enter*.018));
   }
   trackIngredients();

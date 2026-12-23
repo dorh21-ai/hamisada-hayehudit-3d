@@ -3,9 +3,10 @@ import {hitBroth} from './soupMotion.js';
 import {animateBroth} from './broth.js';
 import {loadGarnishes} from './garnish.js';
 import {createMotion,drift} from './scatter.js';
+import {anchor,confine,pivotRadius,sway,titleBox} from './composition.js';
 
 const {clamp, damp, smoothstep}=THREE.MathUtils;
-const {sin,cos,abs,PI,hypot}=Math;
+const {sin,cos,hypot}=Math;
 
 // Both printed sides share the same cloth motion. Work in real model units
 // even when quantization has moved the position scale onto the mesh node.
@@ -34,32 +35,17 @@ function cloth(mesh) {
   };
 }
 
-// The safe area follows the actual Hebrew type and navigation at each breakpoint.
-// Start bending the path before it touches the limit to avoid a hard stop.
-function limit(value,low,high,pad){
-  const m=Math.min(pad,(high-low)*.48);
-  if(m<=0)return (low+high)*.5;
-  if(value<low+m)return low+m-m*Math.tanh((low+m-value)/m);
-  if(value>high-m)return high-m+m*Math.tanh((value-high+m)/m);
-  return value;
-}
-
-function castShadow(){
-  const canvas=document.createElement('canvas');
-  canvas.width=canvas.height=256;
-  const ctx=canvas.getContext('2d');
-  const paint=ctx.createRadialGradient(128,128,0,128,128,128);
-  for(const [at,a] of [[0,.54],[.55,.43],[.71,.31],[.80,.15],[.91,.036],[1,0]])
-    paint.addColorStop(at,'rgba(35,16,5,'+a+')');
-  ctx.fillStyle=paint;
-  ctx.fillRect(0,0,256,256);
-  const map=new THREE.CanvasTexture(canvas);
-  map.colorSpace=THREE.SRGBColorSpace;
-  const shadow=new THREE.Mesh(new THREE.PlaneGeometry(1,1),
-    new THREE.MeshBasicMaterial({map,transparent:true,depthWrite:false,toneMapped:false}));
-  shadow.renderOrder=-1;
-  return shadow;
-}
+// Slots keyed by the GLB ingredient order within the white word.
+const salmonSlots={
+  1:[.771,.21],2:[.094,.205],3:[.108,.87],4:[.448,.155],
+  5:[.23,.273],6:[.931,.168],7:[.051,.472],8:[.947,.447],
+  9:[.331,.121],10:[.931,.825],11:[.168,.528],12:[.814,.48]
+};
+const soupSlots={
+  1:[.934,.441],2:[.086,.17],4:[.95,.607],5:[.034,.642],6:[.786,.215],
+  7:[.194,.1],8:[.394,.164],9:[.143,.786],10:[.927,.845],11:[.073,.44],
+  12:[.872,.131],13:[.048,.89],14:[.188,.362],15:[.282,.136]
+};
 
 // Three translucent ribbons originate on the surface and follow the bowl's
 // vertical axis. View-space expansion keeps their edges soft as the dish turns.
@@ -140,7 +126,8 @@ export async function loadPlate(item,loader,environment){
   const camera=new THREE.OrthographicCamera(-960,960,453,-453,1,5000);
   camera.position.z=2400;
   const pivot=dish.children[0];
-  const elevation=pivot.rotation.x;
+  const elevation=pivot.rotation.x+(isSoup?.029:.023);
+  const slots=isSoup?soupSlots:salmonSlots;
   const flags=[];
   const liquid=isSoup?animateBroth(pivot):null;
   dish.traverse(m=>{
@@ -170,37 +157,33 @@ export async function loadPlate(item,loader,environment){
       p.set(W*.5+p.x*factor,H*.5-p.y*factor,p.z);
     }
   }
-  const shadow=castShadow();
-  const contact=shadow.clone();
-  contact.material=shadow.material.clone();
-  scene.add(shadow,contact,dish);
+  scene.add(dish);
   for(const part of extras){
     part.motion=createMotion();
+    part.bound=pivotRadius(part.mesh);
     scene.add(part.mesh);
   }
   let factor=1,zoom=1,W=0,H=0,centerX,centerY,pry=0,yaw=0,drag=null;
-  let t=0,spin=0,coast=0,tapUntil=0;
+  let t=0,tapUntil=0;
   const soupHit=new THREE.Vector2();
   function overWater(px,py){
     return hitBroth(pivot.matrixWorld,(px-W/2)/factor,(H/2-py)/factor,soupHit);
   }
   function enter(){
-    t=spin=coast=yaw=pry=tapUntil=0;
+    t=yaw=pry=tapUntil=0;
+    drag=null;
     liquid?.reset();
     for(const a of extras){
       a.motion=createMotion();
       a.avoidX=a.avoidY=a.printLift=0;
     }
   }
-  let margins=[];
-  // Alternate outward and inward paths within each cluster in the artwork.
-  const reverseOrbits=isSoup?[1,4,5,7,10,11,13]:[1,2,4,5,6,7,10];
+  let box;
   const sauceAxis=new THREE.Vector3(0,1,0).applyEuler(new THREE.Euler(.518,0,.294,'ZXY'));
-  function resize(rect,art,obstacles){
+  function resize(rect,art){
     factor=art.width/1920;
     W=rect.width;H=rect.height;
-    margins=obstacles.filter(b=>b.width>0&&b.bottom>rect.top&&b.top<rect.bottom)
-      .map(b=>({l:b.left-rect.left,r:b.right-rect.left,t:b.top-rect.top,b:b.bottom-rect.top}));
+    box=titleBox(isSoup?2:1,rect,art);
     const phone=(1-smoothstep(W,500,880));
     zoom=1+.135*phone;
     camera.right=W*.5/factor;
@@ -211,22 +194,12 @@ export async function loadPlate(item,loader,environment){
     const cx=art.left-rect.left+art.width/2,cy=art.top-rect.top+art.height/2;
     centerX=cx+(item.center[0]-960)*(1-phone*.68)*factor;
     centerY=cy+(item.center[1]-453)*factor;
-    const wide=Math.min(1.05,(W/factor-110)/1100);
-    const tall=Math.min(1.35,H/(art.height*.94));
     for(const a of extras){
-      a.homeX=cx+(a.x-960)*(1+phone*(wide-1))*factor;
-      a.homeY=cy+(a.y-453)*(1+phone*(tall-1))*factor;
-      const lane=(.304+.055*(.5+.5*sin(a.order*4.23)))*W;
-      a.orbit=Math.max(lane,Math.abs(a.homeX-W/2)*1.018,item.width*zoom*factor*.51);
-      const angle=Math.asin((a.homeX-W/2)/a.orbit);
-      // Start behind the plate only on the outside lanes. Each crossover
-      // takes place off to the side where there is room for the full mesh.
-      const behind=(a.order%3===0||a.order===7)&&a.order!==9&&abs(a.homeX-centerX)>item.width*factor*.39;
-      a.phase=behind?PI-angle:angle;
-      a.rate=(.117+.063*(.5+.5*sin(a.order*1.35)))*(reverseOrbits.includes(a.order)?-1:1);
+      [a.homeX,a.homeY]=anchor(box,...slots[a.order]);
       a.motion=createMotion();
-      a.size=Math.max(a.width,a.height)*factor*.48;
-      a.radius=a.size+clamp(W*.082,50,155);
+      a.scale=(isSoup?.78:.82);
+      a.size=a.bound*factor*a.scale;
+      a.radius=a.size+clamp(item.width*factor*.145,38,120);
       a.avoidX=a.avoidY=a.printLift=0;
     }
   }
@@ -237,7 +210,7 @@ export async function loadPlate(item,loader,environment){
   function grab(x,y,touch){
     const tap=isSoup && touch && overWater(x,y);
     if(!tap && !contains(x,y,touch))return false;
-    coast=tapUntil=0;
+    tapUntil=0;
     drag={x,y,dx:yaw,dy:pry,speed:touch?.021:.012,tap,distance:0};
     return true;
   }
@@ -251,8 +224,8 @@ export async function loadPlate(item,loader,environment){
   function release(pointerUp){
     if(!drag)return;
     if(pointerUp && drag.tap && drag.distance<8)tapUntil=t+.92;
-    // Only the residual speed is damped. Preserve the user's viewing angle.
-    coast=clamp((drag.dx-yaw)*6.8,-3.8,3.8);
+    // Return by the shortest route, even after several manual rotations.
+    yaw=Math.atan2(sin(yaw),cos(yaw));
     drag=null;
   }
   function draw({dt,cursor,pointer,paused,offset,scroll}){
@@ -261,57 +234,39 @@ export async function loadPlate(item,loader,environment){
     t+=dt;
     const flow=t-1.88*(1-Math.exp(-t/1.88));
     pry=damp(pry,drag?.dy||0,drag?13:4.6,dt);
-    if(drag)yaw=damp(yaw,drag.dx,14,dt);
-    else{
-      const friction=Math.exp(-6.8*dt);
-      yaw+=coast*(1-friction)/6.8;
-      coast*=friction;
-      // Ease away from the opening composition and slow slightly as the
-      // flag faces the viewer on either side of a complete revolution.
-      spin+=dt*.32*(1-Math.exp(-t/1.82))*(1-.27*cos(2*(yaw+spin)));
-    }
+    const lastYaw=yaw;
+    yaw=damp(yaw,drag?.dx||0,drag?14:3.85,dt);
     key.position.set(-5+1.5*x,8-y,5+.62*sin(t*.61));
     kicker.position.set(2.7*sin(t*.47+1.53)+x*1.3,5,-1.6+.52*cos(t*.48)-y);
     scene.environmentRotation.y=.19*sin(.42*t)+.22*x;
     vapor?.(t,x);
-    const bob=sin(t*1.05)*6;
+    const bob=sin(t*1.05)*3;
     dish.position.set((centerX-W/2)/factor,(H/2-centerY)/factor+bob,0);
     dish.scale.setScalar(item.width*zoom*(1-scroll*.105));
     // Rotate around the actual axis of the plate. Pitch is independent of
     // yaw, so horizontal dragging never flips the food upside down.
-    const pitch=elevation+pry+.031*sin(t*.83)-y*.074;
-    pivot.rotation.set(pitch,yaw+spin+x*.075,0,'XYZ');
-    dish.rotation.z=.021*sin(t*.67)+x*.024;
+    const pitch=elevation+pry+.005*sin(t*.83)-y*.016;
+    pivot.rotation.set(pitch,yaw+x*.032,0,'XYZ');
+    dish.rotation.z=x*.009;
     if(isSoup){
       trackPrint();
       const tap=t<tapUntil || (drag?.tap && drag.distance<8);
       const hover=!drag && !offset && cursor.active && overWater(cursor.tx,cursor.ty);
-      liquid(t,dt,x,drag?(drag.dx-yaw)*14:coast,hover||tap?soupHit:null);
+      liquid(t,dt,x,dt?(yaw-lastYaw)/dt:0,hover||tap?soupHit:null);
     }
-    shadow.scale.set(898*zoom,(isSoup?390:429)*zoom*clamp(sin(pitch)/.615,.69,1.38),1);
-    shadow.position.set(dish.position.x-7,dish.position.y-(isSoup?134:139)*zoom,-640);
-    shadow.material.opacity=(.76-bob*.009)*(1-scroll);
-    contact.scale.set(670*zoom,134*zoom,1);
-    contact.position.set(dish.position.x-5,dish.position.y-(isSoup?242:248)*zoom-bob*.65,-634);
-    contact.material.opacity=(.59-bob*.013)*(1-scroll);
     for(const wave of flags)wave(t,Math.min(1,hypot(cursor.vx,cursor.vy)/1250));
 
-    // The same swept cursor field and orbit timing as the schnitzel.
+    // Local drift uses the same timing and pointer field as the schnitzel.
     const ease=smoothstep(flow,.3,2.75),n=Math.max(1,Math.ceil(dt*120));
     const diameter=item.width*zoom*factor;
     for(const a of extras){
       const {motion:m,radius}=a;
-      const p=a.order*2.39996,angle=a.phase+flow*a.rate;
-      const arc=cos(angle);
-      const sway=sin(flow*.76+p)*.7+(arc-cos(a.phase))*.5+sin(flow*.44+2.15*p)*.53;
-      const fx=W*.5+sin(angle)*a.orbit*(1+scroll*.2);
-      let fy=a.homeY+H*.048*sway*ease+scroll*Math.sign(a.homeY-H*.48)*H*.13;
-      const nx=(fx-centerX)/(.51*diameter),ny=(fy-centerY)/(.34*diameter);
-      const bank=Math.max(0,1-nx*nx-.72*ny*ny)*ease*smoothstep(arc,-.32,.32);
-      fy+=Math.sign(a.homeY-H*.57)*bank*diameter*.24;
+      const p=a.order*2.39996;
+      const fx=a.homeX+sway(flow,p,diameter)*ease;
+      const fy=a.homeY+sway(flow,p+1.6,diameter)*ease;
       if(!paused)for(let i=0;i<n;i++)drift(m,cursor,fx,fy,radius,dt/n,p,.83);
       a.sx=fx+m.x;a.sy=fy+m.y;
-      a.depth=arc;
+      a.depth=cos(flow*.53+p);
       a.pushX=a.pushY=0;
     }
     for(let i=0;i<extras.length;i++)for(let j=i+1;j<extras.length;j++){
@@ -328,17 +283,10 @@ export async function loadPlate(item,loader,environment){
       const p=a.order*2.39996;
       a.avoidX=damp(a.avoidX,a.pushX,7.5,dt);
       a.avoidY=damp(a.avoidY,a.pushY,7.5,dt);
-      const front=a.depth;
-      const depth=562*Math.tanh(front*4.3);
-      const pad=a.size*1.04+2;
-      const px=limit(a.sx+a.avoidX,pad,W-pad,.043*W);
-      let top=0,bottom=H;
-      for(const b of margins){
-        const cover=1-smoothstep(Math.max(b.l-px,px-b.r),pad*.67,pad+W*.055);
-        if(b.b<H/2)top=Math.max(top,(b.b+4)*cover);
-        else bottom=Math.min(bottom,H-(H-b.t+4)*cover);
-      }
-      let py=limit(a.sy+a.avoidY,top+pad,bottom-pad,H*.053);
+      const depth=538+26*a.depth+24*m.lift;
+      const pad=a.size*1.01+1;
+      const px=confine(a.sx+a.avoidX,box.left,box.right,pad);
+      let py=confine(a.sy+a.avoidY,box.top,box.bottom,pad);
       // Give foreground ingredients room to pass above the flag. Follow
       // its projection through a drag, keeping the header as a hard limit.
       if(isSoup && a.homeY<centerY){
@@ -347,18 +295,9 @@ export async function loadPlate(item,loader,environment){
         const overlap=1-smoothstep(edge,pad*.66,pad+diameter*.088);
         const above=Math.min(printStart.y,printEnd.y)-diameter*.065-pad;
         const near=1-smoothstep(py-above,pad*2+diameter*.15,pad*2+diameter*.25);
-        const lift=Math.max(0,py-above)*overlap*near*smoothstep(front,.16,.48);
+        const lift=Math.max(0,py-above)*overlap*near;
         a.printLift=damp(a.printLift,lift,drag?18:11,dt);
-        py-=Math.min(a.printLift,Math.max(0,py-top-pad));
-      }
-      // On phones the orbit is as wide as the plate. Route a crossing
-      // above or below the rim while it goes from in front to behind.
-      const rx=abs(px-centerX)/(.46*diameter+pad);
-      if(rx<1){
-        const gap=(.32*diameter+pad)*Math.sqrt(1-rx*rx);
-        const side=Math.sign(a.homeY-centerY);
-        const pass=(1-smoothstep(abs(front),.06,.36))*ease;
-        py+=side*Math.max(0,gap-side*(py-centerY))*pass;
+        py-=Math.min(a.printLift,Math.max(0,py-box.top-pad));
       }
       mesh.position.set((px-W/2)/factor,(H/2-py)/factor,depth+3*a.order);
       const rate=a.kind==='teriyaki'?.16:a.kind==='lemon'?.275:a.kind==='parsley'?.21:.38;
@@ -372,7 +311,7 @@ export async function loadPlate(item,loader,environment){
         mesh.rotation.set(ease*(.29*cos(flow*.66+p)+.34*m.y/radius),twist,
           ease*(.32*sin(flow*.51+p)+m.spin-.25*m.x/radius));
       }
-      mesh.scale.setScalar(1+ease*(.009*(1+a.depth)+.002*m.lift));
+      mesh.scale.setScalar(a.scale*(1+ease*(.005*a.depth+.003*m.lift)));
     }
     camera.position.x=-offset/factor;
   }

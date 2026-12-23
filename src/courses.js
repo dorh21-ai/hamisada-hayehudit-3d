@@ -1,7 +1,7 @@
 export const menuItems = [
   {id:'schnitzel', color:'#dc4c34'},
-  {id:'salmon', color:'#535b32', file:'teriyaki-salmon.glb', width:843, center:[981.5,486]},
-  {id:'soup', color:'#87382a', file:'bowl-dish.glb', width:840, center:[1007,486.5]}
+  {id:'salmon', color:'#535b32', file:'teriyaki-salmon.glb', width:843, center:[981.5,494]},
+  {id:'soup', color:'#87382a', file:'bowl-dish.glb', width:840, center:[1007,489]}
 ];
 
 // Slide selection is independent of the scroll position. #salmon and #soup

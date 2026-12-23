@@ -31,6 +31,32 @@ test('The slider and its poster images work without a scroll journey', async () 
   assert.doesNotMatch(nav,/scrollTo\(|scrollBy\(|--travel/)
 })
 
+test('Rotating ingredients stay inside the word at rest and under a fast swipe', async () => {
+  const {anchor,confine,pivotRadius,sway}=await import('./src/composition.js')
+  const {Group,BoxGeometry,Mesh,InstancedMesh,Matrix4}=await import('three')
+  const group=new Group(),slice=new Mesh(new BoxGeometry(6,8,2))
+  group.add(slice)
+  assert.ok(Math.abs(pivotRadius(group)-Math.sqrt(26))<1e-6)
+  const bead=new InstancedMesh(new BoxGeometry(2,2,2),undefined,1)
+  bead.setMatrixAt(0,new Matrix4().makeTranslation(8,0,0))
+  group.add(bead)
+  group.scale.setScalar(2)
+  const radius=pivotRadius(group)
+  assert.ok(Math.abs(radius-2*(8+Math.sqrt(3)))<1e-6)
+  for(const width of [320,883,972,1177]){
+    const box={left:30,top:84,width,height:width*.33}
+    const [x,y]=anchor(box,.91,.13)
+    for(let t=0;t<25;t+=.05){
+      const delta=sway(t,.23,width)+Math.sin(7*t)*width
+      const px=confine(x+delta,box.left,box.left+box.width,radius)
+      const py=confine(y-delta,box.top,box.top+box.height,radius)
+      assert.ok(px>=box.left+radius-1e-6 && px<=box.left+box.width-radius+1e-6)
+      assert.ok(py>=box.top+radius-1e-6 && py<=box.top+box.height-radius+1e-6)
+    }
+  }
+  assert.equal(confine(90,0,100,60),50)
+})
+
 test('The alternate Shabbat plate includes a looping flag and a matching still', async () => {
   const html = await readFile('dist/index.html','utf8')
   for(const [mode,suffix] of [['still','-still'],['motion','']]){
@@ -89,7 +115,7 @@ test('Every GLB contains geometry, indices and embedded textures', async () => {
     if(name==='teriyaki-salmon.glb'||name==='bowl-dish.glb'){
       const expected=name==='bowl-dish.glb'?
         ['Knedel','Golden_chicken_broth','Porcelain_bowl','Spoon_brushed_silver','Stoneware_saucer']:
-        ['Rear_salmon_fillet','Front_salmon_fillet','Stoneware_plate','Fork_polished_silver','Toasted_sesame']
+        ['Rear_salmon_fillet','Front_salmon_fillet','Stoneware_plate','Toasted_sesame']
       for(const part of [...expected,'Flag_fabric','Flag_reverse']){
         assert.ok(model.nodes.some(n=>n.name===part && n.mesh!=null),part)
       }
@@ -114,13 +140,8 @@ test('Every GLB contains geometry, indices and embedded textures', async () => {
       }
     }
     if(name==='teriyaki-salmon.glb'){
-      const fork=model.meshes.find(m=>m.name==='Fork_polished_silver')
-      const p=model.accessors[fork.primitives[0].attributes.POSITION]
-      const node=model.nodes.find(n=>n.name===fork.name)
-      // The forged piece lies close to the plate. Retain a shallow profile.
-      const height=(p.max[1]-p.min[1])*(node.scale?.[1]??1)
-      const length=(p.max[0]-p.min[0])*(node.scale?.[0]??1)
-      assert.ok(height>0&&height/length<.04)
+      for (const part of [...model.nodes,...model.meshes,...model.materials])
+        assert.doesNotMatch(part.name || '',/fork/i)
     }
     assert.ok((model.images || []).every(i => i.bufferView !== undefined || i.uri?.startsWith('data:')), name)
   }

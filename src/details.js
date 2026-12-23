@@ -179,7 +179,7 @@ export function details(scene,stage){
     const lens=document.createElement('div');
     lens.className='soft-focus';lens.hidden=true;stage.appendChild(lens);
     lens.style.width=lens.style.height='160px';
-    lens.style.backdropFilter=lens.style.webkitBackdropFilter='blur(2.5px)';
+    lens.style.backdropFilter=lens.style.webkitBackdropFilter='blur(1.5px)';
     return lens;
   });
   const cast=Array.from({length:5},()=>new THREE.Vector4(-4,-4,0,0));
@@ -204,8 +204,9 @@ export function details(scene,stage){
               vec4 oc=casters[k];
               vec2 q=(frag-oc.xy)/max(.001,oc.z);
               float inFront=smoothstep(.12,1.83,oc.w+vViewPosition.z);
-              shadowWeight*=1.-.31*inFront*(1.-smoothstep(.08,1.70,dot(q,q)));
+              shadowWeight*=1.-.055*inFront*(1.-smoothstep(.08,1.70,dot(q,q)));
             }
+            shadowWeight=max(shadowWeight,.88);
             outgoingLight*=vec3(shadowWeight,shadowWeight*.97+.03,shadowWeight*.96+.04);
             #include <opaque_fragment>`);
         };
@@ -231,9 +232,9 @@ export function details(scene,stage){
       const r=a.radius*a.visualScale*amplitude*(a.extraSize||1);
       if(r<1)continue;
       const x=a.screenX+r*.27,y=a.screenY+r*.49;
-      if(!rest&&a.depth>3.52&&r>14)focus.push(a);
+      if(!rest&&a.motion.lift>.025&&r>14)focus.push(a);
       const grad=ctx.createRadialGradient(x,y,0,x,y,r*1.25);
-      grad.addColorStop(0,'rgba(55,13,3,.23)');grad.addColorStop(.45,'rgba(55,13,3,.106)');grad.addColorStop(1,'rgba(57,15,4,0)');
+      grad.addColorStop(0,'rgba(55,13,3,.055)');grad.addColorStop(.45,'rgba(55,13,3,.023)');grad.addColorStop(1,'rgba(57,15,4,0)');
       ctx.fillStyle=grad;ctx.fillRect(x-r*1.3,y-r*1.3,r*2.6,r*2.6);
       if(a.depth>-.4&&abs(x-center.x)<w*.6+r&&abs(y-center.y)<w*.44+r)
         near.push({x,y,r,z:a.depth});
@@ -244,7 +245,7 @@ export function details(scene,stage){
       lens.hidden=!a;
       if(!a)return;
       const r=a.radius*a.visualScale*amplitude*(a.extraSize||1);
-      lens.style.opacity=String(smoothstep(a.depth,3.52,6.06)*.86);
+      lens.style.opacity=String(smoothstep(a.motion.lift,.025,.58)*.48);
       lens.style.transform='translate3d('+(a.screenX-80)+'px,'+(a.screenY-80)+'px,0) scale('+r/56+')';
     });
     near.sort((a,b)=>b.r-a.r);
